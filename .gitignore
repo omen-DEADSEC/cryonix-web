@@ -1,0 +1,51 @@
+# ---------- Secrets ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ---------- Django ----------
+backend/staticfiles/
+backend/media/
+*.sqlite3
+
+# ---------- Model service ----------
+# Model weights are large: keep them in S3, not in Git
+model-service/app/ml/weights/
+*.pt
+*.pth
+*.onnx
+*.h5
+*.ckpt
+
+# ---------- Node / React ----------
+node_modules/
+frontend/dist/
+*.log
+
+# ---------- Editors and OS ----------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# ---------- Infrastructure ----------
+.terraform/
+*.tfstate
+*.tfstate.*

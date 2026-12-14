@@ -1,0 +1,131 @@
+# Cryonix Web
+
+AI-based glacial lake monitoring, evacuation planning and alert delivery for Northern Pakistan.
+
+| Part | Folder | Technology | Local address |
+|---|---|---|---|
+| Web app | `frontend/` | React 19 + Vite (JavaScript), Oxlint, Prettier | http://localhost:5173 |
+| Backend API | `backend/` | Django + Django REST Framework + GeoDjango | http://localhost:8000 |
+| Model serving | `model-service/` | FastAPI | http://localhost:8001/docs |
+| Database | Docker | PostgreSQL 18 + PostGIS 3.6 | localhost:5432 |
+| Job queue | Docker | Redis (for Celery) | localhost:6379 |
+| Deployment | `infra/` | Docker, Jenkins, AWS (later) | – |
+
+Team rules: [docs/branching.md](docs/branching.md) and [docs/conventions.md](docs/conventions.md).
+
+---
+
+## 1. One-time setup on your computer (Windows)
+
+Install the tools (PowerShell):
+
+```powershell
+winget install Git.Git
+winget install OpenJS.NodeJS.LTS
+winget install Python.Python.3.12
+winget install Docker.DockerDesktop
+winget install Microsoft.VisualStudioCode
+wsl --install          # restart the PC afterwards
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+Open Docker Desktop and wait for "Engine running". In Settings → General, turn on
+"Start Docker Desktop when you sign in". Check: `docker run hello-world`.
+
+Git identity:
+
+```powershell
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+git config --global init.defaultBranch main
+git config --global core.autocrlf true
+```
+
+## 2. Get the code
+
+```powershell
+git clone https://github.com/<owner>/cryonix-web.git
+cd cryonix-web
+git switch develop
+copy .env.example .env
+```
+
+## 3. Start backend, model service, database and Redis
+
+```powershell
+docker compose up --build
+```
+
+The first build takes a few minutes. Leave this window open; logs from all services appear here.
+In a second PowerShell window:
+
+```powershell
+docker compose exec backend python manage.py migrate
+docker compose exec backend python manage.py createsuperuser
+```
+
+Check:
+- http://localhost:8000/api/health/ → `"status": "ok"` and the PostGIS version
+- http://localhost:8000/admin/ → Django admin login
+- http://localhost:8001/docs → FastAPI interactive docs
+
+## 4. Start the React app
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. Both checks on the start page should show **OK**.
+
+## 5. Local virtual environments (for VS Code)
+
+Django and FastAPI run in Docker, but VS Code needs the packages locally for autocomplete and ruff.
+Each service has its own `.venv` (never committed):
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements\local.txt
+deactivate
+
+cd ..\model-service
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+deactivate
+```
+
+In VS Code: Ctrl+Shift+P → "Python: Select Interpreter" → pick the `.venv` of the folder you work in.
+Run Django commands through Docker, not the local venv (GeoDjango needs GDAL, which is only in the container).
+
+Turn on the commit checks once (from the repository root, with the backend venv active):
+
+```powershell
+pre-commit install
+```
+
+## Everyday commands
+
+| Task | Command |
+|---|---|
+| Start everything | `docker compose up` |
+| Stop everything | `docker compose down` |
+| Rebuild after changing requirements | `docker compose up --build` |
+| Django migrations | `docker compose exec backend python manage.py makemigrations` then `... migrate` |
+| Django shell | `docker compose exec backend python manage.py shell` |
+| Backend tests | `docker compose exec backend python manage.py test` |
+| Model service tests | `docker compose exec model-service pytest` |
+| Python lint / format | `ruff check .` / `ruff format .` |
+| React lint / format | `npm run lint` / `npm run format` (in `frontend/`) |
+| Logs of one service | `docker compose logs -f backend` |
+| Wipe the local database | `docker compose down -v` (deletes all local data) |
+
+## Troubleshooting
+
+- **`failed to connect to the docker API`** – Docker Desktop is not running. Start it and wait for "Engine running".
+- **Port already in use (5432, 8000…)** – another PostgreSQL or server is running on Windows. Stop it, or change the left port number in `docker-compose.yml`.
+- **Health check shows database error** – wait until the `db` container is healthy, then run `migrate`.
+- **Changes in `requirements` not picked up** – `docker compose up --build`.

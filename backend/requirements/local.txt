@@ -1,0 +1,5 @@
+-r base.txt
+
+# Development tools
+ruff>=0.8
+pre-commit>=4.0

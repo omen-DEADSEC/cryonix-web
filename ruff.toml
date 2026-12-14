@@ -1,0 +1,14 @@
+# Python lint + format settings for backend and model-service
+line-length = 100
+target-version = "py312"
+extend-exclude = ["**/migrations/**", "**/.venv/**"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ"]
+ignore = ["E501"]
+
+[format]
+quote-style = "double"
+
+[lint.isort]
+known-first-party = ["app", "apps", "config"]
