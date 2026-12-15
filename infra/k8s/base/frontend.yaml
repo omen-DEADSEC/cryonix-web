@@ -64,7 +64,7 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: { drop: ["ALL"] }
           volumeMounts:
-            # nginx-unprivileged writes its pid and temp files under /tmp
+            # nginx writes its pid and temp files under /tmp (frontend/nginx-main.conf)
             - name: tmp
               mountPath: /tmp
       volumes:
