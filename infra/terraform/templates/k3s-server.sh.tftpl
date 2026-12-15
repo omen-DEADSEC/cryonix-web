@@ -1,0 +1,32 @@
+#!/bin/bash
+# Cryonix k3s master: runs once, at the first boot. Log: /var/log/cryonix-bootstrap.log
+# (Terraform fills in the values in $${...}; plain $VARIABLES are shell variables.)
+set -euo pipefail
+exec > >(tee -a /var/log/cryonix-bootstrap.log) 2>&1
+echo "=== Cryonix k3s server bootstrap $(date -u)"
+
+IMDS_TOKEN=$(curl -sS -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+metadata() { curl -sS -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" "http://169.254.169.254/latest/meta-data/$1"; }
+INSTANCE_ID=$(metadata instance-id)
+AZ=$(metadata placement/availability-zone)
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y curl jq
+
+# k3s without its own Traefik ingress and service load balancer (ingress-nginx behind the AWS
+# load balancer is used instead). The provider ID lets the Cluster Autoscaler match nodes to
+# EC2 instances. Secrets are encrypted at rest in the cluster database.
+curl -sfL https://get.k3s.io | \
+  INSTALL_K3S_CHANNEL="${k3s_channel}" K3S_TOKEN="${k3s_token}" sh -s - server \
+  --disable traefik \
+  --disable servicelb \
+  --node-ip "${master_private_ip}" \
+  --advertise-address "${master_private_ip}" \
+  --tls-san "${master_private_ip}" \
+  --write-kubeconfig-mode 0600 \
+  --secrets-encryption \
+  --kubelet-arg "provider-id=aws:///$AZ/$INSTANCE_ID" \
+  --node-label "cryonix.io/role=master"
+
+echo "=== k3s server installed $(date -u)"

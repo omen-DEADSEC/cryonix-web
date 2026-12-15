@@ -51,5 +51,10 @@ reports/
 
 # ---------- Infrastructure ----------
 .terraform/
+.terraform.lock.hcl.bak
 *.tfstate
 *.tfstate.*
+*.tfvars.secret
+infra/terraform/.build/
+infra/terraform/tfplan
+infra/terraform/plan-exit-code
