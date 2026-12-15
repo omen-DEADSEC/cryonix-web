@@ -22,9 +22,9 @@ metadata:
   name: cryonix-platform
   namespace: argocd
   annotations:
-    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: all-finalyearproject
-    notifications.argoproj.io/subscribe.on-sync-failed.slack: all-finalyearproject
-    notifications.argoproj.io/subscribe.on-health-degraded.slack: all-finalyearproject
+    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: finalyearproject
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: finalyearproject
+    notifications.argoproj.io/subscribe.on-health-degraded.slack: finalyearproject
 spec:
   project: platform
   source:

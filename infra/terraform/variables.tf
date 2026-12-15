@@ -122,7 +122,7 @@ variable "budget_limit_usd" {
 }
 
 variable "slack_webhook_url" {
-  description = "Slack incoming webhook for #all-finalyearproject (Jenkins credential slack-budget-webhook)"
+  description = "Slack incoming webhook for #finalyearproject (Jenkins credential slack-budget-webhook)"
   type        = string
   sensitive   = true
 }

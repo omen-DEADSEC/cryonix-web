@@ -91,7 +91,7 @@ EC2 → **Launch instance**
 
 ### 6. Slack webhook for the budget alarm
 https://api.slack.com/apps → **Create New App** → From scratch → Name `Cryonix`, your workspace →
-**Incoming Webhooks** → On → **Add New Webhook** → channel `#all-finalyearproject` → Allow →
+**Incoming Webhooks** → On → **Add New Webhook** → channel `#finalyearproject` → Allow →
 copy the URL (`https://hooks.slack.com/services/...`). It goes into Jenkins as the credential
 `slack-budget-webhook` in Step 5. (The same Slack app also gives Jenkins and Argo CD their bot
 token in Step 5.)

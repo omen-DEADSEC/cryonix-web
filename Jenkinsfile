@@ -39,7 +39,7 @@ pipeline {
     }
 
     environment {
-        SLACK_CHANNEL = '#all-finalyearproject'
+        SLACK_CHANNEL = '#finalyearproject'
         DOCKER_BUILDKIT = '1'
     }
 

@@ -45,7 +45,7 @@ pipeline {
     }
 
     environment {
-        SLACK_CHANNEL = '#all-finalyearproject'
+        SLACK_CHANNEL = '#finalyearproject'
         DOCKER_BUILDKIT = '1'
         STATUS_CONTEXT = 'cryonix/staging'
         // Set once in Jenkins (Manage Jenkins > System > Global properties), see Step 5

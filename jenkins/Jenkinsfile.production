@@ -40,7 +40,7 @@ pipeline {
     }
 
     environment {
-        SLACK_CHANNEL = '#all-finalyearproject'
+        SLACK_CHANNEL = '#finalyearproject'
         KUBECONFIG = credentials('k8s-jenkins-kubeconfig')
         GITHUB_TOKEN = credentials('github-token')
         // Provides DOCKERHUB_USR and DOCKERHUB_PSW (the scripts read both names)

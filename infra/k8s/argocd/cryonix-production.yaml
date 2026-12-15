@@ -22,12 +22,12 @@ metadata:
   name: cryonix-production
   namespace: argocd
   annotations:
-    # Slack messages to #all-finalyearproject (Slack app set up in Step 5)
-    notifications.argoproj.io/subscribe.on-sync-running.slack: all-finalyearproject
-    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: all-finalyearproject
-    notifications.argoproj.io/subscribe.on-sync-failed.slack: all-finalyearproject
-    notifications.argoproj.io/subscribe.on-health-degraded.slack: all-finalyearproject
-    notifications.argoproj.io/subscribe.on-sync-status-unknown.slack: all-finalyearproject
+    # Slack messages to #finalyearproject (Slack app set up in Step 5)
+    notifications.argoproj.io/subscribe.on-sync-running.slack: finalyearproject
+    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: finalyearproject
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: finalyearproject
+    notifications.argoproj.io/subscribe.on-health-degraded.slack: finalyearproject
+    notifications.argoproj.io/subscribe.on-sync-status-unknown.slack: finalyearproject
 spec:
   project: cryonix
   source:

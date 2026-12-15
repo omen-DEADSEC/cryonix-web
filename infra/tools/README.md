@@ -30,7 +30,7 @@ infra/tools/
 |---|---|---|
 | GitHub fine-grained token | github.com → Settings → Developer settings → Fine-grained tokens → *Only select repositories*: `cryonix-web` | Contents: **Read and write** · Commit statuses: **Read and write** · Webhooks: **Read and write** |
 | Docker Hub access token | hub.docker.com → Account settings → Personal access tokens | **Read, Write, Delete** |
-| Slack bot token (`xoxb-…`) | api.slack.com/apps → your *Cryonix* app → OAuth & Permissions → Bot Token Scopes: **chat:write** → Install to workspace. Then in Slack: `/invite @Cryonix` in `#all-finalyearproject` | – |
+| Slack bot token (`xoxb-…`) | api.slack.com/apps → your *Cryonix* app → OAuth & Permissions → Bot Token Scopes: **chat:write** → Install to workspace. Then in Slack: `/invite @Cryonix` in `#finalyearproject` | – |
 | Slack incoming webhook | same app → Incoming Webhooks (see `infra/terraform/README.md`, step 6) | – |
 | Terraform state bucket name | the S3 bucket from the console checklist | – |
 

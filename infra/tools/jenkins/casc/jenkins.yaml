@@ -68,7 +68,7 @@ credentials:
           - string:
               scope: GLOBAL
               id: slack-token
-              description: Slack bot token for #all-finalyearproject
+              description: Slack bot token for #finalyearproject
               secret: "${SLACK_BOT_TOKEN:-}"
           - string:
               scope: GLOBAL
@@ -99,7 +99,7 @@ unclassified:
     teamDomain: finalyearproj-7p19065
     tokenCredentialId: slack-token
     botUser: true
-    room: "#all-finalyearproject"
+    room: "#finalyearproject"
   timestamper:
     allPipelines: true
 

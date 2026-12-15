@@ -1,4 +1,4 @@
-"""Forwards AWS Budgets alerts (delivered through SNS) to the Slack channel #all-finalyearproject."""
+"""Forwards AWS Budgets alerts (delivered through SNS) to the Slack channel #finalyearproject."""
 
 import json
 import os

@@ -45,7 +45,7 @@ pipeline {
     }
 
     environment {
-        SLACK_CHANNEL = '#all-finalyearproject'
+        SLACK_CHANNEL = '#finalyearproject'
         TF_IN_AUTOMATION = '1'
         TF_INPUT = '0'
         AWS_REGION = 'ap-southeast-2'
