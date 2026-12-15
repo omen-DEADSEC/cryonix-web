@@ -4,5 +4,6 @@ djangorestframework>=3.16
 django-cors-headers>=4.6
 django-environ>=0.12
 psycopg[binary]>=3.2
+whitenoise>=6.8
 celery>=5.4
 redis>=5.2
