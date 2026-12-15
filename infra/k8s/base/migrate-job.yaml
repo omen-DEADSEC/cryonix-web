@@ -1,0 +1,60 @@
+# Runs "manage.py migrate" with the new backend image before the new backend pods start.
+# In production Argo CD runs it as a Sync hook after PostGIS is ready (wave 1) and before the
+# app (wave 2); it is recreated on every Sync. In staging Jenkins applies it and waits for it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  labels:
+    app.kubernetes.io/name: migrate
+    app.kubernetes.io/component: migration
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: migrate
+        app.kubernetes.io/component: migration
+    spec:
+      serviceAccountName: cryonix
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: migrate
+          image: cryonix-backend
+          command:
+            - sh
+            - -c
+            - |
+              echo "Waiting for the database..."
+              until python -c "import os, psycopg; psycopg.connect(host=os.environ['POSTGRES_HOST'], port=os.environ['POSTGRES_PORT'], dbname=os.environ['POSTGRES_DB'], user=os.environ['POSTGRES_USER'], password=os.environ['POSTGRES_PASSWORD'], connect_timeout=3).close()" 2>/dev/null; do
+                sleep 3
+              done
+              python manage.py migrate --noinput
+          envFrom:
+            - configMapRef:
+                name: cryonix-config
+            - secretRef:
+                name: cryonix-secrets
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

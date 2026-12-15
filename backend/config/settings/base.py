@@ -10,11 +10,18 @@ env = environ.Env(
     DJANGO_DEBUG=(bool, False),
     DJANGO_ALLOWED_HOSTS=(list, []),
     CORS_ALLOWED_ORIGINS=(list, []),
+    CSRF_TRUSTED_ORIGINS=(list, []),
 )
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
+
+# The public address of this environment (e.g. cryonix.13.233.10.20.nip.io on AWS).
+# Set once per environment; it is added to ALLOWED_HOSTS and CSRF_TRUSTED_ORIGINS below.
+PUBLIC_HOST = env("DJANGO_PUBLIC_HOST", default="")
+if PUBLIC_HOST:
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, PUBLIC_HOST]
 
 # ---------- Applications ----------
 DJANGO_APPS = [
@@ -41,6 +48,7 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -112,8 +120,15 @@ REST_FRAMEWORK = {
     ],
 }
 
-# ---------- CORS (React dev server) ----------
+# ---------- CORS / CSRF ----------
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
+CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+if PUBLIC_HOST:
+    CSRF_TRUSTED_ORIGINS = [
+        *CSRF_TRUSTED_ORIGINS,
+        f"http://{PUBLIC_HOST}",
+        f"https://{PUBLIC_HOST}",
+    ]
 
 # ---------- Celery ----------
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
@@ -122,3 +137,16 @@ CELERY_TIMEZONE = TIME_ZONE
 
 # ---------- Other services ----------
 MODEL_SERVICE_URL = env("MODEL_SERVICE_URL", default="http://localhost:8001")
+
+# ---------- Logging: everything to stdout, so Docker and Kubernetes collect it ----------
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain"},
+    },
+    "root": {"handlers": ["console"], "level": env("DJANGO_LOG_LEVEL", default="INFO")},
+}
