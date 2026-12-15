@@ -1,0 +1,54 @@
+# Argo CD setup for Cryonix production (applied once in Step 5).
+# Argo CD watches the deploy/production branch, which only the Jenkins production pipeline
+# writes to. Nothing deploys until you press Sync in the Argo CD screen.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: cryonix
+  namespace: argocd
+spec:
+  description: Cryonix web application
+  sourceRepos:
+    - https://github.com/omen-DEADSEC/cryonix-web.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: cryonix-production
+  # The app may only create namespaced resources; namespaces, RBAC etc. come from infra/k8s/cluster
+  clusterResourceWhitelist: []
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cryonix-production
+  namespace: argocd
+  annotations:
+    # Slack messages to #finalyearproject (Slack app set up in Step 5)
+    notifications.argoproj.io/subscribe.on-sync-running.slack: finalyearproject
+    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: finalyearproject
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: finalyearproject
+    notifications.argoproj.io/subscribe.on-health-degraded.slack: finalyearproject
+    notifications.argoproj.io/subscribe.on-sync-status-unknown.slack: finalyearproject
+spec:
+  project: cryonix
+  source:
+    repoURL: https://github.com/omen-DEADSEC/cryonix-web.git
+    targetRevision: deploy/production
+    path: infra/k8s/overlays/production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cryonix-production
+  # No "automated" block: every production change waits for your manual Sync
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false
+      - RespectIgnoreDifferences=true
+      - PrunePropagationPolicy=foreground
+    retry:
+      limit: 3
+      backoff: { duration: 10s, factor: 2, maxDuration: 2m }
+  # The autoscaler changes the number of copies; Argo CD must not undo that
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers: [/spec/replicas]
+  revisionHistoryLimit: 10

@@ -1,0 +1,12 @@
+# Everything the cluster needs before the app can run (Argo CD itself is installed separately by
+# infra/scripts/cluster-bootstrap.sh). After the bootstrap, Argo CD shows this as the application
+# "cryonix-platform" (manual Sync, branch main). Apply with --server-side (large CRDs).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../cluster      # namespaces, staging size cap, Jenkins's access
+  - gateway         # NGINX Gateway Fabric + the shared Gateway (NodePort 30080)
+  - storage         # EBS CSI driver + StorageClass ebs-gp3
+  - autoscaler      # Cluster Autoscaler
+  - monitoring      # Prometheus + Grafana

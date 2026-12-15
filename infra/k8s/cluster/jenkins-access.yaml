@@ -1,0 +1,115 @@
+# What Jenkins may do in the cluster (least privilege):
+#   cryonix-staging     everything inside the namespace (deploy, test, delete) - but not the
+#                       namespace itself, its quota or its limits
+#   cryonix-production  create and update secrets only; deployments are Argo CD's job
+#   nodes               read, and delete dead worker nodes after power-on
+# Jenkins logs in with the long-lived token in the secret "jenkins-token" (copied once into
+# Jenkins's credentials during setup, Step 5).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: jenkins
+  namespace: cryonix-ci
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: jenkins-token
+  namespace: cryonix-ci
+  annotations:
+    kubernetes.io/service-account.name: jenkins
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: jenkins-staging
+  namespace: cryonix-staging
+rules:
+  - apiGroups: ["", "apps", "batch", "autoscaling", "networking.k8s.io", "policy", "gateway.networking.k8s.io"]
+    resources:
+      - pods
+      - pods/log
+      - pods/exec
+      - services
+      - endpoints
+      - configmaps
+      - secrets
+      - serviceaccounts
+      - persistentvolumeclaims
+      - events
+      - deployments
+      - deployments/scale
+      - replicasets
+      - statefulsets
+      - jobs
+      - horizontalpodautoscalers
+      - httproutes
+      - networkpolicies
+      - poddisruptionbudgets
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete", "deletecollection"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: jenkins-staging
+  namespace: cryonix-staging
+subjects:
+  - kind: ServiceAccount
+    name: jenkins
+    namespace: cryonix-ci
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: jenkins-staging
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: jenkins-secrets
+  namespace: cryonix-production
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: jenkins-secrets
+  namespace: cryonix-production
+subjects:
+  - kind: ServiceAccount
+    name: jenkins
+    namespace: cryonix-ci
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: jenkins-secrets
+---
+# Nodes and resource use: read, so the staging load test can report autoscaling; delete, so the
+# infrastructure pipeline can remove dead worker nodes left behind after power-off/power-on
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: jenkins-cluster-read
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch", "delete"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["nodes", "pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: jenkins-cluster-read
+subjects:
+  - kind: ServiceAccount
+    name: jenkins
+    namespace: cryonix-ci
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: jenkins-cluster-read

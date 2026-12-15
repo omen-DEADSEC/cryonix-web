@@ -1,0 +1,13 @@
+# Allow uploads up to 20 MB through the Gateway (satellite image tiles, report files)
+apiVersion: gateway.nginx.org/v1alpha1
+kind: ClientSettingsPolicy
+metadata:
+  name: cryonix-client-settings
+  namespace: nginx-gateway
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: cryonix
+  body:
+    maxSize: 20m
