@@ -130,8 +130,10 @@ cat <<EOF
            (change it under User Info, then: kubectl -n argocd delete secret argocd-initial-admin-secret)
  Grafana:  http://grafana.<load-balancer-ip>.nip.io  user: admin   password: admin (you must change it)
 
- Jenkins credential "k8s-jenkins-kubeconfig" (Secret file):
-   sudo cat /root/jenkins-kubeconfig.yaml      -> copy the text into a file and upload it in Jenkins,
+ Jenkins credential "k8s-jenkins-kubeconfig":
+   sudo base64 -w0 /root/jenkins-kubeconfig.yaml; echo
+   -> copy the one long line into /opt/cryonix/jenkins.env on the tools server as
+      K8S_KUBECONFIG_B64=<that line>   then: sudo systemctl restart cryonix-tools
    then delete it here:  sudo rm /root/jenkins-kubeconfig.yaml
 =============================================================================================
 EOF

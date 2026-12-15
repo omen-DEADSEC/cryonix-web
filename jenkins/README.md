@@ -49,7 +49,7 @@ trigger, SonarQube and Slack connections, global settings and these credentials,
 | `slack-budget-webhook` | Secret text | Slack incoming webhook URL for the budget alarm |
 | `production-django-secret-key` | Secret text | generated |
 | `production-postgres-password` | Secret text | generated |
-| `k8s-jenkins-kubeconfig` | Secret file | **added by hand** after `infra/scripts/cluster-bootstrap.sh` |
+| `k8s-jenkins-kubeconfig` | Secret file | `K8S_KUBECONFIG_B64` in `/opt/cryonix/jenkins.env`, filled in after `infra/scripts/cluster-bootstrap.sh` (do not add it by hand: Configuration as Code would remove it at the next restart) |
 
 Global settings: `CRYONIX_APPROVER=abdullah`, `CRYONIX_STAGING_HOST`, `CRYONIX_ARGOCD_URL`,
 `CRYONIX_TFSTATE_BUCKET` (also in `/opt/cryonix/jenkins.env`).

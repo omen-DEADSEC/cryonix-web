@@ -58,8 +58,8 @@ webhook token, production Django secret key and database password, SonarQube pas
 - Logs: `sudo docker compose -f /opt/cryonix/repo/infra/tools/docker-compose.yml logs -f jenkins`.
 
 Configuration lives in `casc/` and is re-applied at every start, so changes made by clicking in
-Jenkins's settings are lost on restart. Credentials and settings come from `/opt/cryonix/jenkins.env`;
-the only credential added by hand is `k8s-jenkins-kubeconfig` (after `cluster-bootstrap.sh`).
+Jenkins's settings are lost on restart. All credentials and settings come from `/opt/cryonix/jenkins.env`, including the cluster login
+`K8S_KUBECONFIG_B64` (filled in after `cluster-bootstrap.sh`). Do not add credentials by hand.
 
 ## If Jenkins does not start
 

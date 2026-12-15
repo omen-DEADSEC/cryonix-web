@@ -53,7 +53,9 @@ Terraform apply. Fill them in once with
 3. SSH to the master and run `infra/scripts/cluster-bootstrap.sh` (installs everything in
    `platform/`, Argo CD and the Argo CD applications; prints the Argo CD password and writes
    Jenkins's kubeconfig).
-4. Add the kubeconfig to Jenkins as the credential `k8s-jenkins-kubeconfig`.
+4. Put the kubeconfig (base64, one line) into `/opt/cryonix/jenkins.env` on the tools server as
+   `K8S_KUBECONFIG_B64=…` and restart `cryonix-tools`; Jenkins then has the credential
+   `k8s-jenkins-kubeconfig`.
 5. Releases then flow: staging pipeline → merge to main → production pipeline → Sync in Argo CD.
 
 ## How a release flows
