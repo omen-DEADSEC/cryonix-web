@@ -94,7 +94,7 @@ generate GITHUB_WEBHOOK_TOKEN 24
 generate PROD_DJANGO_SECRET_KEY 32
 generate PROD_POSTGRES_PASSWORD 24
 generate SONAR_DB_PASSWORD 24
-generate SONAR_ADMIN_PASSWORD 12
+# SONAR_ADMIN_PASSWORD: made in step 7 (SonarQube's rules), or the one you set yourself
 set_value DOCKER_GID "$(getent group docker | cut -d: -f3)"
 
 echo "Values you created earlier (see infra/terraform/README.md and jenkins/README.md):"
@@ -129,14 +129,24 @@ done
 [ "$(curl -fsS http://localhost:9000/api/system/status | jq -r .status)" = "UP" ] || die "SonarQube did not start"
 
 # ---------- 7. SonarQube: admin password, token for Jenkins, webhook back to Jenkins ----------
-sonar_password="$(get SONAR_ADMIN_PASSWORD)"
-if curl -fsS -u admin:admin -o /dev/null http://localhost:9000/api/authentication/validate \
-  && [ "$(curl -fsS -u admin:admin http://localhost:9000/api/authentication/validate | jq -r .valid)" = "true" ]; then
+if [ "$(curl -fsS -u admin:admin http://localhost:9000/api/authentication/validate 2>/dev/null | jq -r .valid 2>/dev/null)" = "true" ]; then
+  # Still the default password. SonarQube needs 12+ characters with upper and lower case, a digit
+  # and a special character; replace a stored value that does not meet that.
+  p="$(get SONAR_ADMIN_PASSWORD)"
+  if [ "${#p}" -lt 12 ] || ! grep -q '[A-Z]' <<<"$p" || ! grep -q '[a-z]' <<<"$p" \
+    || ! grep -q '[0-9]' <<<"$p" || ! grep -q '[^A-Za-z0-9]' <<<"$p"; then
+    set_value SONAR_ADMIN_PASSWORD "Sq-$(openssl rand -hex 10)-A9"
+  fi
+  sonar_password="$(get SONAR_ADMIN_PASSWORD)"
   log "Replacing SonarQube's default admin password"
   curl -fsS -u admin:admin -X POST "http://localhost:9000/api/users/change_password" \
     --data-urlencode "login=admin" --data-urlencode "previousPassword=admin" \
-    --data-urlencode "password=${sonar_password}" >/dev/null
+    --data-urlencode "password=${sonar_password}" >/dev/null \
+    || die "SonarQube refused the new admin password"
 fi
+sonar_password="$(get SONAR_ADMIN_PASSWORD)"
+[ "$(curl -fsS -u "admin:${sonar_password}" http://localhost:9000/api/authentication/validate 2>/dev/null | jq -r .valid 2>/dev/null)" = "true" ] \
+  || die "SonarQube does not accept SONAR_ADMIN_PASSWORD from $ENV_FILE. If you changed the admin password yourself, put it there (sudo nano $ENV_FILE) and run this script again."
 sonar() { curl -fsS -u "admin:${sonar_password}" "$@"; }
 if [ -z "$(get SONARQUBE_TOKEN)" ]; then
   log "Creating the SonarQube token for Jenkins"
