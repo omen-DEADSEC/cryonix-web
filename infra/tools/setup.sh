@@ -159,8 +159,22 @@ if [ -z "$(get SONARQUBE_TOKEN)" ]; then
 fi
 if ! sonar "http://localhost:9000/api/webhooks/list" | jq -e '.webhooks[] | select(.name=="jenkins")' >/dev/null; then
   log "SonarQube webhook to Jenkins (quality gate results)"
-  sonar -X POST "http://localhost:9000/api/webhooks/create" --data-urlencode "name=jenkins" \
-    --data-urlencode "url=http://host.docker.internal:8080/sonarqube-webhook/" >/dev/null
+  # SonarQube blocks webhooks to private addresses unless allowed. Allow only the Docker host
+  # address, which is what host.docker.internal points to (Jenkins runs on the host network).
+  gateway="$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}' 2>/dev/null || true)"
+  if [ -n "$gateway" ]; then
+    sonar -X POST "http://localhost:9000/api/settings/set" \
+      --data-urlencode "key=sonar.validateWebhooks.allowedAddresses" --data-urlencode "values=${gateway}" >/dev/null 2>&1 \
+      || sonar -X POST "http://localhost:9000/api/settings/set" \
+        --data-urlencode "key=sonar.validateWebhooks.allowedAddresses" --data-urlencode "value=${gateway}" >/dev/null \
+      || echo "WARNING: could not allow ${gateway} in SonarQube's webhook settings"
+  fi
+  # Not fatal: Jenkins starts without it (only the quality-gate wait needs it)
+  answer="$(curl -sS -u "admin:${sonar_password}" -X POST "http://localhost:9000/api/webhooks/create" \
+    --data-urlencode "name=jenkins" \
+    --data-urlencode "url=http://host.docker.internal:8080/sonarqube-webhook/" || true)"
+  jq -e '.webhook.key' >/dev/null 2>&1 <<<"$answer" \
+    || echo "WARNING: SonarQube did not create the webhook: ${answer}"
 fi
 
 # ---------- 8. Start at every boot ----------
