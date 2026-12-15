@@ -1,0 +1,251 @@
+// ============================================================================================
+// Cryonix staging pipeline (branch: staging, pushes by omen-DEADSEC only)
+//
+// Full CI checks -> push staging-<service>-<commit> images -> deploy to namespace cryonix-staging
+// in the production cluster -> automatic end-to-end and autoscaling load tests -> Slack ->
+// waits for your decision (Testing done / Testing failed / Force destroy) for at most 2 hours
+// -> deletes everything in cryonix-staging.
+//
+// Only "Testing done" after passing automatic tests marks the commit "cryonix/staging = success"
+// on GitHub. The production pipeline releases nothing without that mark. A failed or
+// unapproved run deletes its staging images again.
+// ============================================================================================
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        ansiColor('xterm')
+        timeout(time: 4, unit: 'HOURS')
+        buildDiscarder(logRotator(numToKeepStr: '30', artifactNumToKeepStr: '10'))
+        disableConcurrentBuilds()
+    }
+
+    parameters {
+        string(name: 'ref', defaultValue: 'refs/heads/staging', description: 'Do not change: staging branch')
+        string(name: 'after', defaultValue: '', description: 'Pushed commit (webhook); empty = branch tip')
+        booleanParam(name: 'REQUIRE_SCALE_UP', defaultValue: true, description: 'Fail the load test if the backend autoscaler adds no copies')
+        string(name: 'PEAK_USERS', defaultValue: '60', description: 'Virtual users at the peak of the load test')
+    }
+
+    triggers {
+        GenericTrigger(
+            genericVariables: [
+                [key: 'ref', value: '$.ref'],
+                [key: 'after', value: '$.after'],
+                [key: 'pusher', value: '$.pusher.name'],
+            ],
+            tokenCredentialId: 'github-webhook-token',
+            causeString: 'GitHub push to $ref by $pusher',
+            regexpFilterText: '$ref $pusher',
+            regexpFilterExpression: '^refs/heads/staging omen-DEADSEC$',
+            printContributedVariables: false,
+            printPostContent: false
+        )
+    }
+
+    environment {
+        SLACK_CHANNEL = '#all-finalyearproject'
+        DOCKER_BUILDKIT = '1'
+        STATUS_CONTEXT = 'cryonix/staging'
+        // Set once in Jenkins (Manage Jenkins > System > Global properties), see Step 5
+        STAGING_HOST = "${env.CRYONIX_STAGING_HOST}"
+        APPROVER = "${env.CRYONIX_APPROVER}"
+        KUBECONFIG = credentials('k8s-jenkins-kubeconfig')
+        GITHUB_TOKEN = credentials('github-token')
+        // Provides DOCKERHUB_USR and DOCKERHUB_PSW (the scripts read both names)
+        DOCKERHUB = credentials('dockerhub')
+    }
+
+    stages {
+        stage('1. Checkout') {
+            steps {
+                checkout scm
+                script {
+                    if (params.after?.trim()) {
+                        sh "git checkout -q ${params.after.trim()}"
+                    }
+                    env.FULL_SHA = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+                    env.SHORT_SHA = sh(script: 'git rev-parse --short=7 HEAD', returnStdout: true).trim()
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} staging @ ${env.SHORT_SHA}"
+                    if (!env.CRYONIX_STAGING_HOST || !env.CRYONIX_APPROVER) {
+                        error('Set CRYONIX_STAGING_HOST and CRYONIX_APPROVER in Manage Jenkins > System > Global properties')
+                    }
+                }
+                sh 'bash jenkins/scripts/github-status.sh set "$FULL_SHA" pending "$STATUS_CONTEXT" "Staging pipeline running" "$BUILD_URL"'
+            }
+        }
+
+        stage('2. Secret scan') {
+            steps {
+                sh 'mkdir -p reports && gitleaks git --no-banner --redact --report-format json --report-path reports/gitleaks.json .'
+            }
+        }
+
+        stage('3. Lint delivery files') {
+            steps {
+                sh 'bash jenkins/scripts/validate-config.sh'
+            }
+        }
+
+        stage('4. Unit tests') {
+            parallel {
+                stage('Backend') { steps { sh 'bash jenkins/scripts/test-backend.sh' } }
+                stage('Model service') { steps { sh 'bash jenkins/scripts/test-model-service.sh' } }
+                stage('Frontend') { steps { sh 'bash jenkins/scripts/test-frontend.sh' } }
+            }
+        }
+
+        stage('5. SonarQube') {
+            steps {
+                withSonarQubeEnv('sonarqube') {
+                    sh 'sonar-scanner -Dsonar.projectVersion="staging-$SHORT_SHA" -Dsonar.scm.revision="$FULL_SHA"'
+                }
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('6. Dependency audit') {
+            steps {
+                sh 'bash jenkins/scripts/audit-dependencies.sh'
+            }
+        }
+
+        stage('7. Build images') {
+            steps {
+                sh 'bash jenkins/scripts/build-images.sh staging- "$SHORT_SHA" backend model-service frontend'
+            }
+        }
+
+        stage('8. Image scan') {
+            steps {
+                sh 'bash jenkins/scripts/scan-images.sh'
+            }
+        }
+
+        stage('9. Push staging images') {
+            steps {
+                sh '''
+                    echo "$DOCKERHUB_PSW" | docker login -u "$DOCKERHUB_USR" --password-stdin
+                    while read -r image; do docker push "$image"; done < reports/images.txt
+                '''
+            }
+        }
+
+        // From here on a failure does not stop the pipeline: staging stays up for debugging
+        // until you click Force destroy or the 2-hour limit runs out.
+        stage('10. Deploy to staging') {
+            steps {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    sh 'bash jenkins/scripts/staging-deploy.sh "$SHORT_SHA"'
+                    script { env.DEPLOYED = 'true' }
+                }
+            }
+        }
+
+        stage('11. End-to-end tests') {
+            when { expression { env.DEPLOYED == 'true' } }
+            steps {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    sh 'bash jenkins/scripts/staging-tests.sh "$STAGING_HOST"'
+                    script { env.E2E_OK = 'true' }
+                }
+            }
+        }
+
+        stage('12. Load test and autoscaling') {
+            when { expression { env.E2E_OK == 'true' } }
+            steps {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    withEnv(["REQUIRE_SCALE_UP=${params.REQUIRE_SCALE_UP}", "PEAK_USERS=${params.PEAK_USERS}"]) {
+                        sh 'bash jenkins/scripts/load-test.sh "$STAGING_HOST"'
+                    }
+                    script { env.AUTO_TESTS_OK = 'true' }
+                }
+            }
+        }
+
+        stage('13. Your testing (max 2 hours)') {
+            steps {
+                script {
+                    def passed = env.AUTO_TESTS_OK == 'true'
+                    def choices = passed ?
+                        ['Testing done - approve for production', 'Testing failed', 'Force destroy'] :
+                        ['Force destroy']
+                    slackSend(channel: env.SLACK_CHANNEL, color: passed ? 'good' : 'warning',
+                        message: (passed ?
+                            ":test_tube: Staging `${env.SHORT_SHA}` passed the automatic tests and is ready for testing: http://${env.STAGING_HOST}\n" :
+                            ":warning: Staging `${env.SHORT_SHA}` failed the automatic tests. It stays up for debugging: http://${env.STAGING_HOST}\n") +
+                            "Decide in Jenkins within 2 hours, then it is destroyed: ${env.BUILD_URL}input")
+                    try {
+                        timeout(time: 2, unit: 'HOURS') {
+                            env.DECISION = input(
+                                id: 'StagingDecision',
+                                message: "Staging ${env.SHORT_SHA} at http://${env.STAGING_HOST}: what is the result?",
+                                ok: 'Submit',
+                                submitter: env.APPROVER,
+                                parameters: [choice(name: 'RESULT', choices: choices, description: 'Staging is destroyed right after you submit')]
+                            )
+                        }
+                    } catch (err) {
+                        env.DECISION = 'Time limit reached (or aborted)'
+                    }
+                    echo "Decision: ${env.DECISION}"
+                }
+            }
+        }
+
+        stage('14. Record result') {
+            steps {
+                script {
+                    if (env.AUTO_TESTS_OK == 'true' && (env.DECISION ?: '').startsWith('Testing done')) {
+                        sh 'bash jenkins/scripts/github-status.sh set "$FULL_SHA" success "$STATUS_CONTEXT" "Passed staging; approved for production" "$BUILD_URL"'
+                        env.APPROVED = 'true'
+                    } else {
+                        sh 'bash jenkins/scripts/github-status.sh set "$FULL_SHA" failure "$STATUS_CONTEXT" "Not approved: $DECISION" "$BUILD_URL"'
+                        unstable("Commit ${env.SHORT_SHA} was not approved for production (${env.DECISION})")
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            // Delete everything in cryonix-staging, whatever happened above
+            sh 'bash jenkins/scripts/staging-destroy.sh || true'
+            script {
+                if (env.APPROVED != 'true') {
+                    // Unapproved images are never released: remove them from Docker Hub again
+                    sh 'bash jenkins/scripts/dockerhub.sh delete-matching "^staging-(backend|model|frontend)-${SHORT_SHA}$" || true'
+                    sh 'bash jenkins/scripts/github-status.sh set "$FULL_SHA" failure "$STATUS_CONTEXT" "Staging run did not finish with approval" "$BUILD_URL" || true'
+                }
+            }
+            // Staging images older than 14 days were never released: clean them up
+            sh 'bash jenkins/scripts/dockerhub.sh delete-older-than staging- 14 || true'
+            junit allowEmptyResults: true, testResults: 'reports/*tests*.xml'
+            archiveArtifacts allowEmptyArchive: true, artifacts: 'reports/**'
+            sh '''
+                [ -f reports/images.txt ] && xargs -r docker image rm -f < reports/images.txt || true
+                docker logout >/dev/null 2>&1 || true
+            '''
+        }
+        success {
+            slackSend(channel: env.SLACK_CHANNEL, color: 'good',
+                message: ":white_check_mark: Staging `${env.SHORT_SHA}` approved for production and destroyed. Merge staging into main to release it. (${env.BUILD_URL})")
+        }
+        unstable {
+            slackSend(channel: env.SLACK_CHANNEL, color: 'warning',
+                message: ":no_entry: Staging `${env.SHORT_SHA}` was not approved (${env.DECISION ?: 'no decision'}) and has been destroyed. (${env.BUILD_URL})")
+        }
+        failure {
+            slackSend(channel: env.SLACK_CHANNEL, color: 'danger',
+                message: ":x: Staging pipeline failed for `${env.SHORT_SHA}`; staging has been destroyed. (${env.BUILD_URL})")
+        }
+        cleanup {
+            cleanWs(deleteDirs: true, disableDeferredWipeout: true, notFailBuild: true)
+        }
+    }
+}

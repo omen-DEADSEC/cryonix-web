@@ -45,6 +45,10 @@ frontend/dist/
 .DS_Store
 Thumbs.db
 
+# ---------- CI ----------
+# Test results, coverage and scan reports written by the Jenkins pipelines
+reports/
+
 # ---------- Infrastructure ----------
 .terraform/
 *.tfstate

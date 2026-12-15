@@ -1,0 +1,152 @@
+// ============================================================================================
+// Cryonix production pipeline (branch: main; starts on a push by omen-DEADSEC, normally the
+// merge of staging into main, or by hand with "Build with Parameters")
+//
+// Nothing is rebuilt here. The pipeline proves that main is exactly the commit you approved in
+// staging, scans those images once more, gives them their production tags, updates the
+// production secrets, and commits the new tags to deploy/production. Argo CD then shows
+// cryonix-production as OutOfSync until you press Sync.
+// ============================================================================================
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        ansiColor('xterm')
+        timeout(time: 45, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '50', artifactNumToKeepStr: '20'))
+        disableConcurrentBuilds()
+    }
+
+    parameters {
+        string(name: 'ref', defaultValue: 'refs/heads/main', description: 'Do not change: main branch')
+        string(name: 'after', defaultValue: '', description: 'Pushed commit (webhook); empty = branch tip')
+    }
+
+    triggers {
+        GenericTrigger(
+            genericVariables: [
+                [key: 'ref', value: '$.ref'],
+                [key: 'after', value: '$.after'],
+                [key: 'pusher', value: '$.pusher.name'],
+            ],
+            tokenCredentialId: 'github-webhook-token',
+            causeString: 'GitHub push to $ref by $pusher',
+            regexpFilterText: '$ref $pusher',
+            regexpFilterExpression: '^refs/heads/main omen-DEADSEC$',
+            printContributedVariables: false,
+            printPostContent: false
+        )
+    }
+
+    environment {
+        SLACK_CHANNEL = '#all-finalyearproject'
+        KUBECONFIG = credentials('k8s-jenkins-kubeconfig')
+        GITHUB_TOKEN = credentials('github-token')
+        // Provides DOCKERHUB_USR and DOCKERHUB_PSW (the scripts read both names)
+        DOCKERHUB = credentials('dockerhub')
+        PROD_DJANGO_SECRET_KEY = credentials('production-django-secret-key')
+        PROD_POSTGRES_PASSWORD = credentials('production-postgres-password')
+    }
+
+    stages {
+        stage('1. Checkout') {
+            steps {
+                checkout scm
+                script {
+                    if (params.after?.trim()) {
+                        sh "git checkout -q ${params.after.trim()}"
+                    }
+                    env.MAIN_SHA = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+                    if (!env.CRYONIX_ARGOCD_URL) {
+                        error('Set CRYONIX_ARGOCD_URL in Manage Jenkins > System > Global properties')
+                    }
+                }
+            }
+        }
+
+        stage('2. Verify staging approval') {
+            steps {
+                script {
+                    // The script's last output line is the approved (tested) commit
+                    def out = sh(script: 'bash jenkins/scripts/production-verify.sh', returnStdout: true).trim()
+                    echo out
+                    env.RELEASE = out.readLines().last().trim()
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} release ${env.RELEASE}"
+                }
+            }
+        }
+
+        stage('3. Lint delivery files') {
+            steps {
+                sh 'bash jenkins/scripts/validate-config.sh'
+            }
+        }
+
+        stage('4. Re-scan approved images') {
+            steps {
+                // New vulnerabilities may have been published since staging
+                sh '''
+                    echo "$DOCKERHUB_PSW" | docker login -u "$DOCKERHUB_USR" --password-stdin
+                    . jenkins/scripts/lib.sh
+                    images=""
+                    for s in $ALL_SERVICES; do images="$images $(image_ref "$s" "$RELEASE" staging-)"; done
+                    bash jenkins/scripts/scan-images.sh $images
+                '''
+            }
+        }
+
+        stage('5. Promote images') {
+            steps {
+                sh 'bash jenkins/scripts/production-promote.sh "$RELEASE"'
+            }
+        }
+
+        stage('6. Production secrets') {
+            steps {
+                sh 'bash jenkins/scripts/production-secrets.sh'
+            }
+        }
+
+        stage('7. Publish release for Argo CD') {
+            steps {
+                sh 'bash jenkins/scripts/production-release.sh "$RELEASE"'
+            }
+        }
+
+        stage('8. Docker Hub housekeeping') {
+            steps {
+                sh '''
+                    # Keep the newest 2 tags per service: this release + the one running now (backup)
+                    for prefix in backend- model- frontend-; do
+                        bash jenkins/scripts/dockerhub.sh keep-latest "$prefix" 2
+                    done
+                    # The staging tags of this release are no longer needed
+                    bash jenkins/scripts/dockerhub.sh delete-matching "^staging-(backend|model|frontend)-${RELEASE}$"
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts allowEmptyArchive: true, artifacts: 'reports/**'
+            sh '''
+                docker image ls --format '{{.Repository}}:{{.Tag}}' | grep '^kernelsystems/cryonix-images:' | xargs -r docker image rm -f || true
+                docker logout >/dev/null 2>&1 || true
+            '''
+        }
+        success {
+            slackSend(channel: env.SLACK_CHANNEL, color: 'good',
+                message: ":rocket: Release `${env.RELEASE}` is ready. Open Argo CD and press *Sync* on cryonix-production: " +
+                    "${env.CRYONIX_ARGOCD_URL}/applications/argocd/cryonix-production")
+        }
+        failure {
+            slackSend(channel: env.SLACK_CHANNEL, color: 'danger',
+                message: ":x: Production pipeline failed for main @ `${env.MAIN_SHA?.take(7)}`; nothing was released. (${env.BUILD_URL})")
+        }
+        cleanup {
+            cleanWs(deleteDirs: true, disableDeferredWipeout: true, notFailBuild: true)
+        }
+    }
+}
