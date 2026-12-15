@@ -1,0 +1,24 @@
+# The two Cryonix namespaces. Both are permanent; staging is emptied after every test run.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cryonix-production
+  labels:
+    app.kubernetes.io/part-of: cryonix
+    app.kubernetes.io/environment: production
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cryonix-staging
+  labels:
+    app.kubernetes.io/part-of: cryonix
+    app.kubernetes.io/environment: staging
+---
+# Jenkins's own namespace: holds only its service account and login token
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cryonix-ci
+  labels:
+    app.kubernetes.io/part-of: cryonix

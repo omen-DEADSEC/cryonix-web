@@ -17,6 +17,12 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 
+# The public address of this environment (e.g. cryonix.13.233.10.20.nip.io on AWS).
+# Set once per environment; it is added to ALLOWED_HOSTS and CSRF_TRUSTED_ORIGINS below.
+PUBLIC_HOST = env("DJANGO_PUBLIC_HOST", default="")
+if PUBLIC_HOST:
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, PUBLIC_HOST]
+
 # ---------- Applications ----------
 DJANGO_APPS = [
     "django.contrib.admin",
@@ -117,6 +123,12 @@ REST_FRAMEWORK = {
 # ---------- CORS / CSRF ----------
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+if PUBLIC_HOST:
+    CSRF_TRUSTED_ORIGINS = [
+        *CSRF_TRUSTED_ORIGINS,
+        f"http://{PUBLIC_HOST}",
+        f"https://{PUBLIC_HOST}",
+    ]
 
 # ---------- Celery ----------
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")

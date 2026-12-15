@@ -26,3 +26,17 @@ class HealthTests(TestCase):
             response = self.client.get(reverse("core:health"))
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["status"], "degraded")
+
+
+class PublicHostSettingTests(TestCase):
+    def test_public_host_is_allowed_and_trusted(self):
+        import importlib
+        import os
+
+        from config.settings import base
+
+        with mock.patch.dict(os.environ, {"DJANGO_PUBLIC_HOST": "cryonix.1.2.3.4.nip.io"}):
+            reloaded = importlib.reload(base)
+            self.assertIn("cryonix.1.2.3.4.nip.io", reloaded.ALLOWED_HOSTS)
+            self.assertIn("http://cryonix.1.2.3.4.nip.io", reloaded.CSRF_TRUSTED_ORIGINS)
+        importlib.reload(base)

@@ -1,0 +1,74 @@
+# Production: namespace cryonix-production, deployed by Argo CD (manual Sync) from the
+# deploy/production branch. The production pipeline in Jenkins writes the approved image
+# tags below and commits them to deploy/production; on main they stay "not-set".
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: cryonix-production
+
+resources:
+  - ../../base
+  - pdb.yaml
+  - smoke-test-job.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/environment: production
+    includeSelectors: false
+
+configMapGenerator:
+  - name: cryonix-config
+    behavior: merge
+    literals:
+      # Set once the load balancer has its fixed IP (Step 4), e.g. cryonix.13.233.10.20.nip.io
+      - DJANGO_PUBLIC_HOST=cryonix.lb-ip-not-set.nip.io
+      - MODEL_SERVICE_ENV=production
+
+images:
+  - name: cryonix-backend
+    newName: docker.io/kernelsystems/cryonix-images
+    newTag: backend-not-set
+  - name: cryonix-model-service
+    newName: docker.io/kernelsystems/cryonix-images
+    newTag: model-not-set
+  - name: cryonix-frontend
+    newName: docker.io/kernelsystems/cryonix-images
+    newTag: frontend-not-set
+
+patches:
+  # Always at least two copies of the parts users touch, so one can restart without downtime
+  - target: { kind: HorizontalPodAutoscaler, name: backend }
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+      - op: replace
+        path: /spec/maxReplicas
+        value: 4
+  - target: { kind: HorizontalPodAutoscaler, name: frontend }
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+      - op: replace
+        path: /spec/maxReplicas
+        value: 4
+  - target: { kind: Deployment, name: backend }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: { kind: Deployment, name: frontend }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+
+replacements:
+  - source:
+      kind: ConfigMap
+      name: cryonix-config
+      fieldPath: data.DJANGO_PUBLIC_HOST
+    targets:
+      - select: { kind: Ingress, name: cryonix }
+        fieldPaths: [spec.rules.0.host]

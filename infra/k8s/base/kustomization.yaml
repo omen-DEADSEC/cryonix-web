@@ -1,0 +1,49 @@
+# Shared Kubernetes setup for every Cryonix environment.
+# Overlays (overlays/staging, overlays/production) add the namespace, image tags,
+# public address and sizes. Build to check:  kubectl kustomize infra/k8s/overlays/production
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: cryonix
+    includeSelectors: false
+
+resources:
+  - serviceaccount.yaml
+  - postgis.yaml
+  - redis.yaml
+  - model-service.yaml
+  - backend.yaml
+  - frontend.yaml
+  - migrate-job.yaml
+  - hpa.yaml
+  - ingress.yaml
+  - networkpolicies.yaml
+
+# Settings that are not secret. A change gives the ConfigMap a new name, so pods restart with it.
+configMapGenerator:
+  - name: cryonix-config
+    literals:
+      - DJANGO_SETTINGS_MODULE=config.settings.production
+      - DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+      - DJANGO_PUBLIC_HOST=cryonix.lb-ip-not-set.nip.io
+      - DJANGO_HTTPS=False
+      - DJANGO_LOG_LEVEL=INFO
+      - CORS_ALLOWED_ORIGINS=
+      - CSRF_TRUSTED_ORIGINS=
+      - POSTGRES_DB=cryonix
+      - POSTGRES_USER=cryonix
+      - POSTGRES_HOST=postgis
+      - POSTGRES_PORT=5432
+      - REDIS_URL=redis://redis:6379/0
+      - MODEL_SERVICE_URL=http://model-service:8001
+      - MODEL_SERVICE_ENV=production
+      - GUNICORN_WORKERS=2
+
+# Placeholder image names. Jenkins replaces them with the real Docker Hub image and tag:
+#   kustomize edit set image cryonix-backend=docker.io/kernelsystems/cryonix-images:backend-<commit>
+images:
+  - name: cryonix-backend
+  - name: cryonix-model-service
+  - name: cryonix-frontend
