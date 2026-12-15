@@ -6,7 +6,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # GeoDjango needs GDAL, GEOS and PROJ (installed with gdal-bin)
+# (apt-get upgrade: security fixes for the base system released after the base image was built)
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends binutils gdal-bin libproj-dev \
     && rm -rf /var/lib/apt/lists/*
 
@@ -18,7 +20,7 @@ WORKDIR /app
 # local | production
 ARG REQUIREMENTS=production
 COPY requirements/ requirements/
-RUN pip install --upgrade pip && pip install -r requirements/${REQUIREMENTS}.txt
+RUN pip install --upgrade pip setuptools && pip install -r requirements/${REQUIREMENTS}.txt
 
 COPY --chown=app:app . .
 

@@ -6,6 +6,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # Run as a normal user, never as root
+# Security fixes for the base system (Debian) released after the base image was built
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --gid 10001 app && useradd --create-home --uid 10001 --gid 10001 app
 
 WORKDIR /app
@@ -13,7 +18,7 @@ WORKDIR /app
 # requirements.txt for production, requirements-dev.txt for local work and CI tests
 ARG REQUIREMENTS=requirements.txt
 COPY requirements.txt requirements-dev.txt ./
-RUN pip install --upgrade pip && pip install -r ${REQUIREMENTS}
+RUN pip install --upgrade pip setuptools && pip install -r ${REQUIREMENTS}
 
 COPY --chown=app:app . .
 
