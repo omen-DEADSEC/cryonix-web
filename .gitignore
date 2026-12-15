@@ -58,3 +58,4 @@ reports/
 infra/terraform/.build/
 infra/terraform/tfplan
 infra/terraform/plan-exit-code
+.scannerwork/

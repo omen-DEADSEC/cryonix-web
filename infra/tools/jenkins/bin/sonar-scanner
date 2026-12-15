@@ -2,10 +2,13 @@
 # Runs SonarScanner from its official container image with the Jenkins workspace mounted at the
 # same path, so the coverage reports' file paths resolve. Jenkins's withSonarQubeEnv('sonarqube')
 # provides SONAR_HOST_URL and SONAR_AUTH_TOKEN. The image must run as uid 1000 (= jenkins).
+# The working directory must be <workspace>/.scannerwork: Jenkins reads report-task.txt there to
+# find the analysis for waitForQualityGate (the image's default is /tmp/.scannerwork).
 set -euo pipefail
 exec docker run --rm --network host --user 1000:1000 \
   -e SONAR_HOST_URL="${SONAR_HOST_URL:?run inside withSonarQubeEnv}" \
   -e SONAR_TOKEN="${SONAR_AUTH_TOKEN:-${SONAR_TOKEN:-}}" \
   -e SONAR_SCANNER_OPTS="-Dsonar.projectBaseDir=${PWD}" \
   -v "${PWD}:${PWD}" -w "${PWD}" \
-  sonarsource/sonar-scanner-cli:latest "$@"
+  sonarsource/sonar-scanner-cli:latest \
+  -Dsonar.working.directory="${PWD}/.scannerwork" "$@"
