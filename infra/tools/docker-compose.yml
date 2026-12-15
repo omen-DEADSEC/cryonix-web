@@ -23,6 +23,8 @@ services:
       # Same path inside and outside, so containers started by pipelines see the same files
       - /var/jenkins_home:/var/jenkins_home
       - /var/run/docker.sock:/var/run/docker.sock
+      # Configuration as Code straight from the repository: a fix needs only update.sh / a restart
+      - ./jenkins/casc:/usr/share/jenkins/casc:ro
     mem_limit: 2g
 
   sonarqube:

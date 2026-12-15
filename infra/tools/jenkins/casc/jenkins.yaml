@@ -20,9 +20,7 @@ jenkins:
             name: abdullah
             permissions:
               - "Overall/Administer"
-  crumbIssuer:
-    standard:
-      excludeClientIPFromCrumb: true
+  # CSRF protection is on by default (no setting needed; the old client-IP option was removed)
   globalNodeProperties:
     - envVars:
         env:
@@ -34,11 +32,6 @@ jenkins:
             value: "${CRYONIX_ARGOCD_URL:-http://argocd.lb-ip-not-set.nip.io}"
           - key: CRYONIX_TFSTATE_BUCKET
             value: "${CRYONIX_TFSTATE_BUCKET:-}"
-
-security:
-  # Pipelines use the Groovy sandbox; no extra script approvals are pre-granted
-  scriptApproval:
-    approvedSignatures: []
 
 credentials:
   system:
