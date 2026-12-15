@@ -7,7 +7,7 @@
 root="$(repo_root)"
 reports="$(reports_dir)"
 id="ci-backend-${BUILD_TAG:-local}-$$"
-id="$(echo "$id" | tr -c 'a-zA-Z0-9_.-\n' '-')"
+id="$(echo "$id" | tr -c 'a-zA-Z0-9_.\n-' '-')"
 network="$id"
 db="${id}-db"
 image="cryonix-ci/backend-test:${id}"

@@ -5,7 +5,7 @@
 
 root="$(repo_root)"
 reports="$(reports_dir)"
-id="$(echo "ci-model-${BUILD_TAG:-local}-$$" | tr -c 'a-zA-Z0-9_.-\n' '-')"
+id="$(echo "ci-model-${BUILD_TAG:-local}-$$" | tr -c 'a-zA-Z0-9_.\n-' '-')"
 image="cryonix-ci/model-test:${id}"
 trap 'docker image rm "$image" >/dev/null 2>&1 || true' EXIT
 
