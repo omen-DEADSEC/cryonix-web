@@ -18,7 +18,7 @@ resources:
   - frontend.yaml
   - migrate-job.yaml
   - hpa.yaml
-  - ingress.yaml
+  - httproute.yaml
   - networkpolicies.yaml
 
 # Settings that are not secret. A change gives the ConfigMap a new name, so pods restart with it.

@@ -1,4 +1,4 @@
-# Django backend (gunicorn). Reached through the ingress at /api, /admin and /static.
+# Django backend (gunicorn). Reached through the Gateway route (httproute.yaml) at /api, /admin and /static.
 apiVersion: v1
 kind: Service
 metadata:

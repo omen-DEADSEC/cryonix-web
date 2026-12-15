@@ -14,7 +14,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y curl jq
 
-# k3s without its own Traefik ingress and service load balancer (ingress-nginx behind the AWS
+# k3s without its own Traefik and service load balancer (NGINX Gateway Fabric behind the AWS
 # load balancer is used instead). The provider ID lets the Cluster Autoscaler match nodes to
 # EC2 instances. Secrets are encrypted at rest in the cluster database.
 curl -sfL https://get.k3s.io | \

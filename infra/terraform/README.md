@@ -6,7 +6,7 @@
              ┌────────────▼────────────┐   fixed public IP (Elastic IP, kept while off)
              │ Network Load Balancer   │   exists only while powered on
              └────────────┬────────────┘
-  cryonix-vpc 10.20.0.0/16 │ NodePort 30080 (ingress-nginx)
+  cryonix-vpc 10.20.0.0/16 │ NodePort 30080 (NGINX Gateway Fabric)
   ┌────────────────────────┼──────────────────────────────┐
   │ subnet 10.20.1.0/24 (ap-south-1a)                     │
   │   k3s master 10.20.1.10  +  workers (Auto Scaling 1–3) │
@@ -96,7 +96,8 @@ copy the URL (`https://hooks.slack.com/services/...`). It goes into Jenkins as t
 token in Step 5.)
 
 Steps 1–6 are done once. Jenkins itself is installed on `cryonix-tools` in Step 5; the first
-infrastructure pipeline run then creates everything else.
+infrastructure pipeline run then creates everything else, and `infra/scripts/cluster-bootstrap.sh`
+installs the cluster platform (see `infra/k8s/README.md`, "First-time setup order").
 
 ---
 

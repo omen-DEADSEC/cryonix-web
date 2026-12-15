@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end checks against staging through the real path: AWS load balancer -> ingress-nginx ->
+# End-to-end checks against staging through the real path: AWS load balancer -> NGINX Gateway Fabric ->
 # services. Writes a JUnit report (reports/staging-tests.xml) so Jenkins shows each check.
 # Usage: staging-tests.sh <public-host>      e.g. staging.13.233.10.20.nip.io
 . "$(dirname "$0")/lib.sh"

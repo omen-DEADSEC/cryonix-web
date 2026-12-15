@@ -1,0 +1,45 @@
+# Cluster Autoscaler v1.36.2 (matches Kubernetes 1.36): adds a worker when pods cannot be placed,
+# removes a worker that has been idle for 10 minutes. Finds the worker Auto Scaling Group by the
+# tags Terraform puts on it; AWS access through the servers' IAM role.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - https://raw.githubusercontent.com/kubernetes/autoscaler/cluster-autoscaler-1.36.2/cluster-autoscaler/cloudprovider/aws/examples/cluster-autoscaler-autodiscover.yaml
+
+images:
+  - name: registry.k8s.io/autoscaling/cluster-autoscaler
+    newTag: v1.36.2
+
+patches:
+  - target: { kind: Deployment, name: cluster-autoscaler }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/command
+        value:
+          - ./cluster-autoscaler
+          - --v=2
+          - --cloud-provider=aws
+          - --node-group-auto-discovery=asg:tag=k8s.io/cluster-autoscaler/enabled,k8s.io/cluster-autoscaler/cryonix
+          - --expander=least-waste
+          - --balance-similar-node-groups
+          - --skip-nodes-with-local-storage=false
+          - --skip-nodes-with-system-pods=false
+          - --scale-down-unneeded-time=10m
+          - --scale-down-delay-after-add=5m
+      - op: add
+        path: /spec/template/spec/containers/0/env
+        value:
+          - name: AWS_REGION
+            value: ap-south-1
+      # The AWS example mounts Amazon Linux's certificate file; our servers run Ubuntu
+      - op: replace
+        path: /spec/template/spec/volumes/0/hostPath
+        value:
+          path: /etc/ssl/certs/ca-certificates.crt
+          type: File
+      # Run on the master: it is never removed, so the autoscaler never removes its own server
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          cryonix.io/role: master

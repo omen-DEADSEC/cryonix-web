@@ -90,7 +90,7 @@ run "powered_on" {
   }
   assert {
     condition     = aws_lb_target_group.ingress_http.port == 30080 && aws_lb_target_group.ingress_http.preserve_client_ip == "false"
-    error_message = "Load balancer must forward to the ingress-nginx NodePort"
+    error_message = "Load balancer must forward to the Gateway NodePort"
   }
   assert {
     condition     = aws_budgets_budget.monthly.limit_amount == "10" && aws_budgets_budget.monthly.limit_unit == "USD"
@@ -110,10 +110,10 @@ run "powered_on" {
   }
   assert {
     condition = alltrue([
-      for text in ["--disable traefik", "--disable servicelb", "INSTALL_K3S_CHANNEL=\"v1.33\"", "K3S_TOKEN=\"token-for-test\"", "--node-ip \"10.20.1.10\""] :
+      for text in ["--disable traefik", "--disable servicelb", "INSTALL_K3S_CHANNEL=\"v1.36\"", "K3S_TOKEN=\"token-for-test\"", "--node-ip \"10.20.1.10\""] :
       strcontains(templatefile("./templates/k3s-server.sh.tftpl", { k3s_channel = var.k3s_channel, k3s_token = "token-for-test", master_private_ip = var.master_private_ip }), text)
     ])
-    error_message = "Master start-up script must install k3s v1.33 without Traefik"
+    error_message = "Master start-up script must install k3s v1.36 without Traefik"
   }
   assert {
     condition     = aws_instance.master.metadata_options[0].http_tokens == "required"

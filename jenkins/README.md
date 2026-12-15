@@ -45,7 +45,7 @@ unchanged (same digest), so production runs exactly what you tested.
 | `production-django-secret-key` | Secret text | long random string, never changes without reason |
 | `production-postgres-password` | Secret text | production database password |
 | `sonarqube-token` | Secret text | SonarQube token (used by the SonarQube server setting `sonarqube`) |
-| `slack-token` | Secret text | Slack app bot token, for `#all-finalyearproject` |
+| `slack-token` | Secret text | Slack app bot token (`xoxb-…`) for `#all-finalyearproject`; the same token goes to Argo CD in the cluster bootstrap |
 | `slack-budget-webhook` | Secret text | Slack incoming webhook URL for the budget alarm (`infra/terraform/README.md`, step 6) |
 
 Staging gets fresh random secrets on every run, so it needs none.

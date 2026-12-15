@@ -41,9 +41,9 @@ resource "aws_vpc_security_group_ingress_rule" "nodes_http_from_lb" {
   security_group_id            = aws_security_group.nodes.id
   referenced_security_group_id = aws_security_group.lb.id
   ip_protocol                  = "tcp"
-  from_port                    = var.ingress_http_nodeport
-  to_port                      = var.ingress_http_nodeport
-  description                  = "ingress-nginx HTTP NodePort from the load balancer"
+  from_port                    = var.gateway_http_nodeport
+  to_port                      = var.gateway_http_nodeport
+  description                  = "Gateway (NGINX Gateway Fabric) HTTP NodePort from the load balancer"
 }
 
 # Accepted risk: servers need outbound internet (no NAT gateway) for images, packages, AWS APIs
@@ -78,7 +78,7 @@ resource "aws_vpc_security_group_egress_rule" "lb_to_nodes" {
   security_group_id            = aws_security_group.lb.id
   referenced_security_group_id = aws_security_group.nodes.id
   ip_protocol                  = "tcp"
-  from_port                    = var.ingress_http_nodeport
-  to_port                      = var.ingress_http_nodeport
-  description                  = "To ingress-nginx on the cluster servers"
+  from_port                    = var.gateway_http_nodeport
+  to_port                      = var.gateway_http_nodeport
+  description                  = "To the Gateway on the cluster servers"
 }

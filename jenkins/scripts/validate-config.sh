@@ -18,10 +18,13 @@ for dir in infra/k8s/overlays/staging infra/k8s/overlays/production infra/k8s/cl
 done
 kubeconform -strict -summary -schema-location default -schema-location "$crds" infra/k8s/argocd/
 
-if [ -d infra/k8s/platform ]; then
-  echo "--- infra/k8s/platform"
-  kustomize build infra/k8s/platform >/dev/null
-fi
+# Platform parts pull pinned upstream releases from GitHub; their own CRD definitions have no
+# published schema, so missing schemas are allowed here (everything else is still checked)
+for dir in infra/k8s/platform infra/k8s/platform/argocd; do
+  echo "--- $dir"
+  kustomize build "$dir" | kubeconform -strict -summary -ignore-missing-schemas \
+    -schema-location default -schema-location "$crds" -
+done
 
 log "shellcheck: pipeline scripts"
 shellcheck -x -P jenkins/scripts jenkins/scripts/*.sh

@@ -10,6 +10,7 @@ resources:
   - ../../base
   - pdb.yaml
   - smoke-test-job.yaml
+  - backup-cronjob.yaml
 
 labels:
   - pairs:
@@ -23,6 +24,8 @@ configMapGenerator:
       # Set once the load balancer has its fixed IP (Step 4), e.g. cryonix.13.233.10.20.nip.io
       - DJANGO_PUBLIC_HOST=cryonix.lb-ip-not-set.nip.io
       - MODEL_SERVICE_ENV=production
+      # Terraform output "backups_bucket" (cryonix-backups-<account-id>), set after Step 4
+      - BACKUP_BUCKET=cryonix-backups-account-id-not-set
 
 images:
   - name: cryonix-backend
@@ -36,6 +39,20 @@ images:
     newTag: frontend-not-set
 
 patches:
+  # The database always runs on the master: the master keeps its disk across power-off/power-on,
+  # while workers are replaced, so the database disk never has to move between servers
+  - target: { kind: StatefulSet, name: postgis }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          cryonix.io/role: master
+  # The backup job may read the database
+  - target: { kind: NetworkPolicy, name: postgis-access }
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from/0/podSelector/matchExpressions/0/values
+        value: [backend, migrate, postgis-backup]
   # Always at least two copies of the parts users touch, so one can restart without downtime
   - target: { kind: HorizontalPodAutoscaler, name: backend }
     patch: |-
@@ -70,5 +87,5 @@ replacements:
       name: cryonix-config
       fieldPath: data.DJANGO_PUBLIC_HOST
     targets:
-      - select: { kind: Ingress, name: cryonix }
-        fieldPaths: [spec.rules.0.host]
+      - select: { kind: HTTPRoute, name: cryonix }
+        fieldPaths: [spec.hostnames.0]

@@ -1,0 +1,54 @@
+# Argo CD view of the platform (infra/k8s/platform): Gateway, disk driver, autoscaler, monitoring,
+# namespaces and Jenkins's access. Follows branch main; nothing changes until you press Sync.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  description: Cluster platform components
+  sourceRepos:
+    - https://github.com/omen-DEADSEC/cryonix-web.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cryonix-platform
+  namespace: argocd
+  annotations:
+    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: all-finalyearproject
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: all-finalyearproject
+    notifications.argoproj.io/subscribe.on-health-degraded.slack: all-finalyearproject
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/omen-DEADSEC/cryonix-web.git
+    targetRevision: main
+    path: infra/k8s/platform
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true
+      - CreateNamespace=false
+    retry:
+      limit: 3
+      backoff: { duration: 20s, factor: 2, maxDuration: 3m }
+  ignoreDifferences:
+    # Values the running controllers fill in themselves
+    - group: apiregistration.k8s.io
+      kind: APIService
+      jsonPointers: [/spec/caBundle]
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+    - group: apps
+      kind: Deployment
+      jsonPointers: [/spec/replicas]

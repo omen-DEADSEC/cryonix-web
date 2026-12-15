@@ -42,12 +42,12 @@ patches:
         path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
         value: 5Gi
 
-# Copy the public address into the ingress, so it is written in one place only
+# Copy the public address into the HTTPRoute, so it is written in one place only
 replacements:
   - source:
       kind: ConfigMap
       name: cryonix-config
       fieldPath: data.DJANGO_PUBLIC_HOST
     targets:
-      - select: { kind: Ingress, name: cryonix }
-        fieldPaths: [spec.rules.0.host]
+      - select: { kind: HTTPRoute, name: cryonix }
+        fieldPaths: [spec.hostnames.0]

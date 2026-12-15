@@ -63,9 +63,9 @@ variable "tools_instance_name" {
 
 # ---------- Kubernetes (k3s) ----------
 variable "k3s_channel" {
-  description = "k3s release channel; a minor version keeps every server on the same Kubernetes version"
+  description = "k3s release channel; a minor version keeps every server on the same Kubernetes version (1.36 is supported until 28 June 2027)"
   type        = string
-  default     = "v1.33"
+  default     = "v1.36"
 }
 
 variable "master_instance_type" {
@@ -108,8 +108,8 @@ variable "root_volume_gb" {
   default     = 20
 }
 
-variable "ingress_http_nodeport" {
-  description = "NodePort of ingress-nginx's HTTP port (fixed in the ingress-nginx setup, Step 5)"
+variable "gateway_http_nodeport" {
+  description = "NodePort of the NGINX Gateway Fabric HTTP listener (fixed in infra/k8s/platform/gateway)"
   type        = number
   default     = 30080
 }

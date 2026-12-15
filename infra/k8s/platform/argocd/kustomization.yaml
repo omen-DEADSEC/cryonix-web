@@ -1,0 +1,41 @@
+# Argo CD v3.6.6 (GitOps), official plain install. CRDs are large: apply with --server-side.
+# Web screen: http://argocd.<load-balancer-ip>.nip.io (user admin; first password from the
+# bootstrap script). Plain HTTP until there is a domain and a certificate.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: argocd
+
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.6/manifests/install.yaml
+  - argocd-route.yaml
+
+patches:
+  # Serve plain HTTP behind the Gateway (no certificate yet)
+  - target: { kind: ConfigMap, name: argocd-cmd-params-cm }
+    patch: |-
+      - op: add
+        path: /data
+        value:
+          server.insecure: "true"
+  # Notification triggers/templates + Slack. The token is in the secret
+  # argocd-notifications-secret (key slack-token), created by the bootstrap script.
+  - path: notifications-catalog.yaml
+  - target: { kind: ConfigMap, name: argocd-notifications-cm }
+    patch: |-
+      - op: add
+        path: /data/service.slack
+        value: |
+          token: $slack-token
+      - op: add
+        path: /data/context
+        value: |
+          argocdUrl: http://argocd.lb-ip-not-set.nip.io
+  # The empty notifications secret would overwrite the real token on every apply
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: argocd-notifications-secret

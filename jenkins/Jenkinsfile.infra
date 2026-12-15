@@ -165,6 +165,23 @@ pipeline {
                 archiveArtifacts allowEmptyArchive: true, artifacts: 'reports/terraform-outputs.txt'
             }
         }
+
+        stage('7. After power-on') {
+            when { expression { params.ACTION == 'power-on' } }
+            steps {
+                script {
+                    // Workers are new after every power-on: remove the dead nodes they replaced.
+                    // Before the first cluster bootstrap Jenkins has no cluster login yet: skip then.
+                    try {
+                        withCredentials([file(credentialsId: 'k8s-jenkins-kubeconfig', variable: 'KUBECONFIG')]) {
+                            sh 'bash jenkins/scripts/cleanup-stale-nodes.sh'
+                        }
+                    } catch (err) {
+                        unstable("Node clean-up skipped or failed: ${err.message}")
+                    }
+                }
+            }
+        }
     }
 
     post {

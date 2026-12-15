@@ -9,7 +9,7 @@ resource "aws_eip" "ingress" {
 
 resource "aws_lb_target_group" "ingress_http" {
   name                 = "${var.project}-ingress-http"
-  port                 = var.ingress_http_nodeport
+  port                 = var.gateway_http_nodeport
   protocol             = "TCP"
   target_type          = "instance"
   vpc_id               = aws_vpc.cluster.id
@@ -30,7 +30,7 @@ resource "aws_lb_target_group" "ingress_http" {
 resource "aws_lb_target_group_attachment" "master_http" {
   target_group_arn = aws_lb_target_group.ingress_http.arn
   target_id        = aws_instance.master.id
-  port             = var.ingress_http_nodeport
+  port             = var.gateway_http_nodeport
 }
 
 resource "aws_lb" "ingress" {
