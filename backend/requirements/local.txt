@@ -1,7 +1,7 @@
 -r base.txt
 
 # Development and CI tools
-ruff>=0.8
+ruff==0.16.9  # pinned: same rules locally and in CI
 pre-commit>=4.0
 coverage>=7.6
 unittest-xml-reporting>=3.2

@@ -13,8 +13,9 @@ log "Building model service test image"
 docker build --pull -q --build-arg REQUIREMENTS=requirements-dev.txt -t "$image" "$root/model-service" >/dev/null
 
 log "ruff, pytest and coverage"
-docker run --rm -v "$reports:/reports" -w /app -e COVERAGE_FILE=/reports/.coverage-model "$image" sh -c "
-  ruff check --no-cache . && ruff format --no-cache --check . &&
+# ruff.toml lives at the repository root, outside the image: mount it so CI uses the project rules
+docker run --rm -v "$reports:/reports" -v "$root/ruff.toml:/ruff.toml:ro" -w /app -e COVERAGE_FILE=/reports/.coverage-model "$image" sh -c "
+  ruff check --no-cache --config /ruff.toml . && ruff format --no-cache --config /ruff.toml --check . &&
   python -m pytest -p no:cacheprovider -q --junitxml=/reports/model-service-tests.xml \
     --cov=app --cov-report=xml:/reports/model-service-coverage.xml --cov-report=term"
 

@@ -44,11 +44,12 @@ run_in_image() {
     -e POSTGRES_HOST="$db" -e POSTGRES_PORT=5432 \
     -e MODEL_SERVICE_URL=http://127.0.0.1:9 \
     -e COVERAGE_FILE=/reports/.coverage-backend \
-    -v "$reports:/reports" -w /app "$image" sh -c "$1"
+    -v "$reports:/reports" -v "$root/ruff.toml:/ruff.toml:ro" -w /app "$image" sh -c "$1"
 }
 
 log "ruff lint and format check"
-run_in_image "ruff check --no-cache . && ruff format --no-cache --check ."
+# Project rules from the repository root (ruff.toml is outside the image)
+run_in_image "ruff check --no-cache --config /ruff.toml . && ruff format --no-cache --config /ruff.toml --check ."
 
 log "Django tests with coverage"
 run_in_image "cd /reports && coverage run --rcfile=/dev/null --source=/app --omit='*/migrations/*,/app/manage.py,/app/config/asgi.py,/app/config/wsgi.py' \
