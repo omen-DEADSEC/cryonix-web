@@ -1,0 +1,53 @@
+# Staging: temporary copy of production inside the same cluster (namespace cryonix-staging).
+# Deployed by the Jenkins staging pipeline with kubectl, tested, then everything in the
+# namespace is deleted. Jenkins sets the image tags (staging-<commit>) in its own workspace
+# only; this file is never committed with real tags.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: cryonix-staging
+
+resources:
+  - ../../base
+
+labels:
+  - pairs:
+      app.kubernetes.io/environment: staging
+    includeSelectors: false
+
+configMapGenerator:
+  - name: cryonix-config
+    behavior: merge
+    literals:
+      # Set once the load balancer has its fixed IP (Step 4), e.g. staging.13.233.10.20.nip.io
+      - DJANGO_PUBLIC_HOST=staging.54.206.182.90.nip.io
+      - MODEL_SERVICE_ENV=staging
+
+images:
+  - name: cryonix-backend
+    newName: docker.io/kernelsystems/cryonix-images
+    newTag: backend-not-set
+  - name: cryonix-model-service
+    newName: docker.io/kernelsystems/cryonix-images
+    newTag: model-not-set
+  - name: cryonix-frontend
+    newName: docker.io/kernelsystems/cryonix-images
+    newTag: frontend-not-set
+
+patches:
+  # Smaller database disk; it is deleted after every staging run
+  - target: { kind: StatefulSet, name: postgis }
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 5Gi
+
+# Copy the public address into the HTTPRoute, so it is written in one place only
+replacements:
+  - source:
+      kind: ConfigMap
+      name: cryonix-config
+      fieldPath: data.DJANGO_PUBLIC_HOST
+    targets:
+      - select: { kind: HTTPRoute, name: cryonix }
+        fieldPaths: [spec.hostnames.0]

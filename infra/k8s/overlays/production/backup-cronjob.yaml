@@ -1,0 +1,77 @@
+# Nightly PostGIS backup to the private S3 bucket created by Terraform (kept 30 days there).
+# Step 1 (pg-dump): dumps the database into a temporary folder.
+# Step 2 (upload): copies the dump to s3://<BACKUP_BUCKET>/production/. AWS access comes from the
+# servers' IAM role (no keys). Runs at 02:30 Pakistan time when the cluster is powered on.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgis-backup
+  labels:
+    app.kubernetes.io/name: postgis-backup
+    app.kubernetes.io/component: backup
+spec:
+  schedule: "30 21 * * *" # 21:30 UTC = 02:30 PKT
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: postgis-backup
+            app.kubernetes.io/component: backup
+        spec:
+          serviceAccountName: cryonix
+          restartPolicy: Never
+          initContainers:
+            - name: pg-dump
+              image: postgis/postgis:18-3.6
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  file="/backup/cryonix-$(date -u +%Y-%m-%dT%H%M%SZ).dump"
+                  pg_dump --format=custom --no-owner -h "$POSTGRES_HOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$file"
+                  ls -l /backup
+              env:
+                - name: POSTGRES_HOST
+                  valueFrom: { configMapKeyRef: { name: cryonix-config, key: POSTGRES_HOST } }
+                - name: POSTGRES_USER
+                  valueFrom: { configMapKeyRef: { name: cryonix-config, key: POSTGRES_USER } }
+                - name: POSTGRES_DB
+                  valueFrom: { configMapKeyRef: { name: cryonix-config, key: POSTGRES_DB } }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: cryonix-secrets, key: POSTGRES_PASSWORD } }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 512Mi }
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+          containers:
+            - name: upload
+              image: public.ecr.aws/aws-cli/aws-cli:latest
+              command:
+                - sh
+                - -c
+                - aws s3 cp /backup/ "s3://${BACKUP_BUCKET}/production/" --recursive --only-show-errors && echo "uploaded"
+              env:
+                - name: BACKUP_BUCKET
+                  valueFrom: { configMapKeyRef: { name: cryonix-config, key: BACKUP_BUCKET } }
+                - name: AWS_DEFAULT_REGION
+                  value: ap-southeast-2
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 256Mi }
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+          volumes:
+            - name: backup
+              emptyDir: {}

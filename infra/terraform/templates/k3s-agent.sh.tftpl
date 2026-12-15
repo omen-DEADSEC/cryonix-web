@@ -1,0 +1,32 @@
+#!/bin/bash
+# Cryonix k3s worker: runs once, at the first boot of every worker the Auto Scaling Group starts.
+# Log: /var/log/cryonix-bootstrap.log
+set -euo pipefail
+exec > >(tee -a /var/log/cryonix-bootstrap.log) 2>&1
+echo "=== Cryonix k3s agent bootstrap $(date -u)"
+
+IMDS_TOKEN=$(curl -sS -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+metadata() { curl -sS -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" "http://169.254.169.254/latest/meta-data/$1"; }
+INSTANCE_ID=$(metadata instance-id)
+AZ=$(metadata placement/availability-zone)
+PRIVATE_IP=$(metadata local-ipv4)
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y curl
+
+# Wait until the master's Kubernetes API answers (after power-on the master may still be booting)
+until curl -sk -o /dev/null --max-time 5 "https://${master_private_ip}:6443/ping"; do
+  echo "waiting for the k3s master..."
+  sleep 10
+done
+
+curl -sfL https://get.k3s.io | \
+  INSTALL_K3S_CHANNEL="${k3s_channel}" \
+  K3S_URL="https://${master_private_ip}:6443" \
+  K3S_TOKEN="${k3s_token}" sh -s - agent \
+  --node-ip "$PRIVATE_IP" \
+  --kubelet-arg "provider-id=aws:///$AZ/$INSTANCE_ID" \
+  --node-label "cryonix.io/role=worker"
+
+echo "=== k3s agent joined $(date -u)"

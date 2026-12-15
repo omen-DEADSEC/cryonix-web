@@ -1,0 +1,61 @@
+# Runs automatically after every Argo CD Sync (PostSync hook). If any check fails the Sync is
+# marked failed in Argo CD, Slack is notified, and you can roll back from the app's history.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: smoke-test
+  labels:
+    app.kubernetes.io/name: smoke-test
+    app.kubernetes.io/component: test
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: smoke-test
+        app.kubernetes.io/component: test
+    spec:
+      serviceAccountName: cryonix
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: smoke-test
+          image: curlimages/curl:8.11.1
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              fail() { echo "FAILED: $1"; exit 1; }
+
+              echo "1. Backend is alive"
+              curl -fsS -H "Host: localhost" http://backend:8000/api/health/live/ || fail "backend liveness"
+
+              echo "2. Backend can reach PostGIS"
+              body=$(curl -fsS -H "Host: localhost" http://backend:8000/api/health/) || fail "backend readiness"
+              echo "$body"
+              echo "$body" | grep -q '"database":{"ok":true' || fail "database not ok"
+
+              echo "3. Model service answers (through the backend)"
+              echo "$body" | grep -q '"model_service":{"ok":true' || fail "model service not ok"
+
+              echo "4. Frontend serves the app"
+              curl -fsS http://frontend:8080/healthz || fail "frontend health"
+              curl -fsS http://frontend:8080/ | grep -q "<title>Cryonix</title>" || fail "frontend page"
+
+              echo "All smoke tests passed"
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }

@@ -1,0 +1,28 @@
+# NGINX Gateway Fabric 2.9.2 (Gateway API 1.7.0), the replacement for the retired ingress-nginx.
+# Official plain manifests, pinned to the release. The CRDs are large: apply with --server-side.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # Gateway API standard CRDs, the version NGF 2.9.2 is built for
+  - https://github.com/nginx/nginx-gateway-fabric/config/crd/gateway-api/standard?ref=v2.9.2
+  # NGINX Gateway Fabric's own CRDs and the controller (NodePort variant)
+  - https://raw.githubusercontent.com/nginx/nginx-gateway-fabric/v2.9.2/deploy/crds.yaml
+  - https://raw.githubusercontent.com/nginx/nginx-gateway-fabric/v2.9.2/deploy/nodeport/deploy.yaml
+  - gateway.yaml
+  - client-settings.yaml
+
+patches:
+  # The NGINX data plane listens on NodePort 30080 on every server; the AWS Network Load Balancer
+  # forwards port 80 there (infra/terraform/loadbalancer.tf). "Cluster" lets any server accept
+  # the traffic, so the load balancer may send it to any of them.
+  - target: { group: gateway.nginx.org, kind: NginxProxy, name: nginx-gateway-proxy-config }
+    patch: |-
+      - op: replace
+        path: /spec/kubernetes/service/externalTrafficPolicy
+        value: Cluster
+      - op: add
+        path: /spec/kubernetes/service/nodePorts
+        value:
+          - port: 30080
+            listenerPort: 80

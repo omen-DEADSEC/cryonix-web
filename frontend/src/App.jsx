@@ -1,51 +1,60 @@
-import axios from 'axios'
 import { useEffect, useState } from 'react'
 import api from './api/client'
 
-// Temporary start page: checks that React, Django, PostGIS and FastAPI are connected.
-// Replace it with the real app layout in Sprint 1.
+// Temporary start page: shows whether Django, PostGIS and the model service are connected.
+// Only the Django API is called; Django checks the model service itself, because the model
+// service is never exposed to browsers. Replace this page with the real layout in Sprint 1.
 
-const checks = [
-  { name: 'Django backend + PostGIS', load: () => api.get('/health/') },
-  { name: 'FastAPI model service', load: () => axios.get('/model/health') },
-]
+const colors = { ok: '#15803d', error: '#b91c1c', checking: '#6b7280' }
 
-function StatusRow({ name, result }) {
-  const color = result.state === 'ok' ? '#15803d' : result.state === 'error' ? '#b91c1c' : '#6b7280'
+function StatusRow({ name, state, detail }) {
   return (
     <li style={{ margin: '12px 0' }}>
-      <strong style={{ color }}>{result.state.toUpperCase()}</strong> {name}
-      {result.detail && (
+      <strong style={{ color: colors[state] }}>{state.toUpperCase()}</strong> {name}
+      {detail && (
         <pre style={{ textAlign: 'left', fontSize: 12, background: '#f3f4f6', padding: 8 }}>
-          {JSON.stringify(result.detail, null, 2)}
+          {JSON.stringify(detail, null, 2)}
         </pre>
       )}
     </li>
   )
 }
 
+const stateOf = (part) => (part?.ok ? 'ok' : 'error')
+
 function App() {
-  const [results, setResults] = useState(checks.map(() => ({ state: 'checking' })))
+  const [health, setHealth] = useState(null)
+  const [error, setError] = useState(null)
 
   useEffect(() => {
-    checks.forEach((check, index) => {
-      check
-        .load()
-        .then((response) => ({ state: 'ok', detail: response.data }))
-        .catch((error) => ({ state: 'error', detail: error.response?.data ?? error.message }))
-        .then((result) =>
-          setResults((previous) => previous.map((item, i) => (i === index ? result : item))),
-        )
-    })
+    api
+      .get('/health/')
+      .then((response) => setHealth(response.data))
+      .catch((failure) => {
+        if (failure.response?.data?.service) setHealth(failure.response.data)
+        else setError(failure.message)
+      })
   }, [])
+
+  const rows = health
+    ? [
+        { name: 'Django backend', state: 'ok' },
+        { name: 'PostgreSQL + PostGIS', state: stateOf(health.database), detail: health.database },
+        {
+          name: 'FastAPI model service',
+          state: stateOf(health.model_service),
+          detail: health.model_service,
+        },
+      ]
+    : [{ name: 'Django backend', state: error ? 'error' : 'checking', detail: error }]
 
   return (
     <main style={{ maxWidth: 640, margin: '48px auto', fontFamily: 'system-ui, sans-serif' }}>
       <h1>Cryonix</h1>
-      <p>Local development status</p>
+      <p>System status</p>
       <ul style={{ listStyle: 'none', padding: 0 }}>
-        {checks.map((check, index) => (
-          <StatusRow key={check.name} name={check.name} result={results[index]} />
+        {rows.map((row) => (
+          <StatusRow key={row.name} {...row} />
         ))}
       </ul>
     </main>
