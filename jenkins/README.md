@@ -32,42 +32,30 @@ unchanged (same digest), so production runs exactly what you tested.
 | `staging-backend-<commit>` (also `-model-`, `-frontend-`) | staging pipeline | until released, or deleted if not approved; any older than 14 days are removed |
 | `backend-<commit>` (also `model-`, `frontend-`) | production pipeline (copy of the staging tag) | newest 2 per service: the release + the previous one as backup |
 
-## Set up once in Jenkins (Step 5 automates most of this)
+## Set up once in Jenkins
 
-**Credentials** (Manage Jenkins → Credentials):
+Jenkins is installed and configured entirely from code by `infra/tools/setup.sh` (see
+`infra/tools/README.md`): user **abdullah**, plugins, the four jobs with their GitHub webhook
+trigger, SonarQube and Slack connections, global settings and these credentials, all filled from
+`/opt/cryonix/jenkins.env` on the server:
 
 | ID | Kind | Value |
 |---|---|---|
-| `github-webhook-token` | Secret text | random string; also in the GitHub webhook URL |
-| `github-token` | Secret text | fine-grained token for `omen-DEADSEC/cryonix-web`: Contents read/write, Commit statuses read/write |
+| `github-webhook-token` | Secret text | generated; also in the GitHub webhook URL |
+| `github-token` | Secret text | fine-grained token for `omen-DEADSEC/cryonix-web`: Contents, Commit statuses, Webhooks (read/write) |
 | `dockerhub` | Username + password | `kernelsystems` + Docker Hub access token (Read, Write, Delete) |
-| `k8s-jenkins-kubeconfig` | Secret file | kubeconfig of the `jenkins` service account (`infra/k8s/cluster/jenkins-access.yaml`) |
-| `production-django-secret-key` | Secret text | long random string, never changes without reason |
-| `production-postgres-password` | Secret text | production database password |
-| `sonarqube-token` | Secret text | SonarQube token (used by the SonarQube server setting `sonarqube`) |
-| `slack-token` | Secret text | Slack app bot token (`xoxb-…`) for `#all-finalyearproject`; the same token goes to Argo CD in the cluster bootstrap |
-| `slack-budget-webhook` | Secret text | Slack incoming webhook URL for the budget alarm (`infra/terraform/README.md`, step 6) |
+| `sonarqube-token` | Secret text | created by setup.sh in SonarQube |
+| `slack-token` | Secret text | Slack bot token (`xoxb-…`); the same token goes to Argo CD in the cluster bootstrap |
+| `slack-budget-webhook` | Secret text | Slack incoming webhook URL for the budget alarm |
+| `production-django-secret-key` | Secret text | generated |
+| `production-postgres-password` | Secret text | generated |
+| `k8s-jenkins-kubeconfig` | Secret file | **added by hand** after `infra/scripts/cluster-bootstrap.sh` |
 
-Staging gets fresh random secrets on every run, so it needs none.
+Global settings: `CRYONIX_APPROVER=abdullah`, `CRYONIX_STAGING_HOST`, `CRYONIX_ARGOCD_URL`,
+`CRYONIX_TFSTATE_BUCKET` (also in `/opt/cryonix/jenkins.env`).
 
-**Global properties** (Manage Jenkins → System → Environment variables):
-`CRYONIX_APPROVER` (your Jenkins username – the only one who can approve),
-`CRYONIX_STAGING_HOST` (`staging.<load-balancer-ip>.nip.io`),
-`CRYONIX_ARGOCD_URL` (`http://argocd.<load-balancer-ip>.nip.io`),
-`CRYONIX_TFSTATE_BUCKET` (`cryonix-tfstate-<account-id>`).
-
-**Plugins**: Pipeline, Git, Generic Webhook Trigger, Credentials Binding, SonarQube Scanner,
-Slack Notification, JUnit, Timestamper, AnsiColor, Workspace Cleanup, Configuration as Code, Job DSL.
-
-**Tools on the Jenkins server**: Docker (with buildx), git, jq, curl, openssl, kubectl, kustomize,
-kubeconform, hadolint, shellcheck, gitleaks, trivy, k6, sonar-scanner, terraform, aws (AWS CLI).
-
-**Jobs**: four pipeline jobs reading the files above from Git, branch `${ref}`, full clone
-(the production pipeline needs history), no lightweight checkout.
-
-**GitHub webhook** (repository → Settings → Webhooks): payload URL
-`http://<jenkins-ip>:8080/generic-webhook-trigger/invoke?token=<github-webhook-token>`,
-content type `application/json`, event "Just the push event".
+The GitHub webhook (push events → `http://<jenkins-ip>:8080/generic-webhook-trigger/invoke?token=…`)
+is created and kept up to date by the server itself at every boot.
 
 ## Run a script by hand
 

@@ -47,6 +47,7 @@ Terraform apply. Fill them in once with
 
 ## First-time setup order
 
+0. Console checklist (`infra/terraform/README.md`) and the tools server (`infra/tools/README.md`).
 1. Infrastructure pipeline in Jenkins: `apply` (creates network, servers, load balancer).
 2. `infra/scripts/set-public-ip.sh` with the Terraform outputs → pull request → merge to main.
 3. SSH to the master and run `infra/scripts/cluster-bootstrap.sh` (installs everything in

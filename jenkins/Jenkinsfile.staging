@@ -228,8 +228,8 @@ pipeline {
             junit allowEmptyResults: true, testResults: 'reports/*tests*.xml'
             archiveArtifacts allowEmptyArchive: true, artifacts: 'reports/**'
             sh '''
+                # (no docker logout: the server stays signed in to Docker Hub for higher pull limits)
                 [ -f reports/images.txt ] && xargs -r docker image rm -f < reports/images.txt || true
-                docker logout >/dev/null 2>&1 || true
             '''
         }
         success {

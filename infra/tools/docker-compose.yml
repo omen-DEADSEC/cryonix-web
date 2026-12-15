@@ -1,0 +1,76 @@
+# Cryonix tools server (EC2 "cryonix-tools", Ubuntu 24.04, m7i-flex.large 8 GB):
+# Jenkins (CI/CD) + SonarQube Community Build + SonarQube's PostgreSQL.
+# Started at every boot by the systemd service cryonix-tools (infra/tools/start.sh).
+# Values like ${SONAR_DB_PASSWORD} come from /opt/cryonix/jenkins.env (root-only).
+name: cryonix-tools
+
+services:
+  jenkins:
+    build: ./jenkins
+    image: cryonix/jenkins:local
+    restart: unless-stopped
+    # Host network: Jenkins reaches SonarQube on localhost:9000, the Kubernetes API over the VPC
+    # peering, and the EC2 metadata service for its IAM role (Terraform, AWS CLI)
+    network_mode: host
+    user: "1000:1000"
+    # Lets Jenkins use the server's Docker engine (image builds, test containers)
+    group_add:
+      - "${DOCKER_GID}"
+    env_file:
+      - /opt/cryonix/jenkins.env
+      - /opt/cryonix/runtime.env
+    volumes:
+      # Same path inside and outside, so containers started by pipelines see the same files
+      - /var/jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    mem_limit: 2g
+
+  sonarqube:
+    image: sonarqube:community
+    restart: unless-stopped
+    depends_on:
+      sonar-db:
+        condition: service_healthy
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: "${SONAR_DB_PASSWORD}"
+      # Keep SonarQube's three Java processes small
+      SONAR_WEB_JAVAOPTS: "-Xmx512m -Xms128m"
+      SONAR_CE_JAVAOPTS: "-Xmx512m -Xms128m"
+      SONAR_SEARCH_JAVAOPTS: "-Xmx512m -Xms512m"
+    ports:
+      - "9000:9000"
+    # SonarQube calls Jenkins back (quality gate result) at host.docker.internal:8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ulimits:
+      nofile: { soft: 131072, hard: 131072 }
+      nproc: { soft: 8192, hard: 8192 }
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
+    mem_limit: 2500m
+
+  sonar-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: "${SONAR_DB_PASSWORD}"
+      POSTGRES_DB: sonar
+    volumes:
+      - sonar_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sonar -d sonar"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+
+volumes:
+  sonar_data:
+  sonar_extensions:
+  sonar_logs:
+  sonar_db:

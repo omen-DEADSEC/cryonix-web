@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Runs SonarScanner from its official container image with the Jenkins workspace mounted at the
+# same path, so the coverage reports' file paths resolve. Jenkins's withSonarQubeEnv('sonarqube')
+# provides SONAR_HOST_URL and SONAR_AUTH_TOKEN. The image must run as uid 1000 (= jenkins).
+set -euo pipefail
+exec docker run --rm --network host --user 1000:1000 \
+  -e SONAR_HOST_URL="${SONAR_HOST_URL:?run inside withSonarQubeEnv}" \
+  -e SONAR_TOKEN="${SONAR_AUTH_TOKEN:-${SONAR_TOKEN:-}}" \
+  -e SONAR_SCANNER_OPTS="-Dsonar.projectBaseDir=${PWD}" \
+  -v "${PWD}:${PWD}" -w "${PWD}" \
+  sonarsource/sonar-scanner-cli:latest "$@"

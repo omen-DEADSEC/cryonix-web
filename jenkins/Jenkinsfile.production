@@ -132,8 +132,8 @@ pipeline {
         always {
             archiveArtifacts allowEmptyArchive: true, artifacts: 'reports/**'
             sh '''
+                # (no docker logout: the server stays signed in to Docker Hub for higher pull limits)
                 docker image ls --format '{{.Repository}}:{{.Tag}}' | grep '^kernelsystems/cryonix-images:' | xargs -r docker image rm -f || true
-                docker logout >/dev/null 2>&1 || true
             '''
         }
         success {

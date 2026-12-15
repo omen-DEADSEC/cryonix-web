@@ -85,8 +85,9 @@ EC2 → **Launch instance**
 - Network: default VPC, any subnet, **Auto-assign public IP: Enable**, security group `cryonix-tools`
 - Storage: **30 GiB gp3**, encrypted
 - Advanced details → IAM instance profile: `cryonix-jenkins` · Metadata version: **V2 only**
-- Launch. No Elastic IP is needed: its public IP changes at each start, and Jenkins updates the
-  GitHub webhook itself (Step 5).
+- Launch. No Elastic IP is needed: its public IP changes at each start, and the server updates the
+  GitHub webhook itself.
+- Then install Jenkins and SonarQube on it: `infra/tools/README.md`.
 
 ### 6. Slack webhook for the budget alarm
 https://api.slack.com/apps → **Create New App** → From scratch → Name `Cryonix`, your workspace →
