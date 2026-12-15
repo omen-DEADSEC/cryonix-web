@@ -7,13 +7,13 @@ variable "project" {
 variable "region" {
   description = "AWS region"
   type        = string
-  default     = "ap-south-1" # Mumbai
+  default     = "ap-southeast-2" # Sydney
 }
 
 variable "availability_zone" {
   description = "The single zone the cluster lives in (EBS database disks can only attach inside their zone)"
   type        = string
-  default     = "ap-south-1a"
+  default     = "ap-southeast-2a"
 }
 
 # ---------- Power ----------

@@ -6,7 +6,7 @@
 # Needs KUBECONFIG (Jenkins's login) and the AWS CLI with the server's IAM role.
 . "$(dirname "$0")/lib.sh"
 require_env KUBECONFIG
-region="${AWS_REGION:-ap-south-1}"
+region="${AWS_REGION:-ap-southeast-2}"
 
 log "Waiting for the Kubernetes API (the master may still be booting)"
 for _ in $(seq 1 60); do

@@ -1,4 +1,4 @@
-# infra/terraform – AWS for Cryonix (region ap-south-1, Mumbai)
+# infra/terraform – AWS for Cryonix (region ap-southeast-2, Sydney)
 
 ```
                        Internet
@@ -8,7 +8,7 @@
              └────────────┬────────────┘
   cryonix-vpc 10.20.0.0/16 │ NodePort 30080 (NGINX Gateway Fabric)
   ┌────────────────────────┼──────────────────────────────┐
-  │ subnet 10.20.1.0/24 (ap-south-1a)                     │
+  │ subnet 10.20.1.0/24 (ap-southeast-2a)                 │
   │   k3s master 10.20.1.10  +  workers (Auto Scaling 1–3) │
   └────────────────────────┬──────────────────────────────┘
                            │ VPC peering (private)
@@ -50,7 +50,7 @@ disks (~$0.08 per GB-month). A Free-plan account is never charged real money.
 
 ## One-time setup in the AWS console (before the first pipeline run)
 
-Region **Asia Pacific (Mumbai) ap-south-1** (top-right of the console) for every step.
+Region **Asia Pacific (Sydney) ap-southeast-2** (top-right of the console) for every step.
 
 ### 1. Key pair (for SSH)
 EC2 → **Key pairs** → Create key pair → Name `cryonix-key` → RSA → `.pem` → Create.
@@ -59,7 +59,7 @@ Keep the downloaded file safe; it is the only way to SSH in.
 ### 2. Bucket for Terraform's state
 S3 → **Create bucket**
 - Name: `cryonix-tfstate-<your 12-digit account ID>` (account ID: top-right menu)
-- Region: ap-south-1 · Block *all* public access: on · **Bucket Versioning: Enable**
+- Region: ap-southeast-2 · Block *all* public access: on · **Bucket Versioning: Enable**
 - Default encryption: SSE-S3 → Create.
 
 ### 3. Role for the Jenkins server

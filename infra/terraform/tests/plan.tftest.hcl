@@ -23,13 +23,13 @@ mock_provider "aws" {
 
   # The simulated provider invents random IDs; the real provider's checks need realistic ones
   mock_resource "aws_sns_topic" {
-    defaults = { arn = "arn:aws:sns:ap-south-1:123456789012:cryonix-budget-alerts" }
+    defaults = { arn = "arn:aws:sns:ap-southeast-2:123456789012:cryonix-budget-alerts" }
   }
   mock_resource "aws_lb" {
-    defaults = { arn = "arn:aws:elasticloadbalancing:ap-south-1:123456789012:loadbalancer/net/cryonix-ingress/0123456789abcdef" }
+    defaults = { arn = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:loadbalancer/net/cryonix-ingress/0123456789abcdef" }
   }
   mock_resource "aws_lb_target_group" {
-    defaults = { arn = "arn:aws:elasticloadbalancing:ap-south-1:123456789012:targetgroup/cryonix-ingress-http/0123456789abcdef" }
+    defaults = { arn = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:targetgroup/cryonix-ingress-http/0123456789abcdef" }
   }
   mock_resource "aws_launch_template" {
     defaults = { id = "lt-0123456789abcdef0", latest_version = 1 }
@@ -41,7 +41,7 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:s3:::cryonix-backups-123456789012" }
   }
   mock_resource "aws_lambda_function" {
-    defaults = { arn = "arn:aws:lambda:ap-south-1:123456789012:function:cryonix-budget-to-slack" }
+    defaults = { arn = "arn:aws:lambda:ap-southeast-2:123456789012:function:cryonix-budget-to-slack" }
   }
 }
 
@@ -69,8 +69,8 @@ run "powered_on" {
     error_message = "Master must have its fixed IP and a Free-plan type"
   }
   assert {
-    condition     = aws_subnet.public.availability_zone == "ap-south-1a" && aws_subnet.public.cidr_block == "10.20.1.0/24"
-    error_message = "Cluster subnet must be in ap-south-1a"
+    condition     = aws_subnet.public.availability_zone == "ap-southeast-2a" && aws_subnet.public.cidr_block == "10.20.1.0/24"
+    error_message = "Cluster subnet must be in ap-southeast-2a"
   }
   assert {
     condition     = aws_route.default_to_cluster.route_table_id == "rtb-default-main" && aws_route.default_to_cluster.destination_cidr_block == "10.20.0.0/16"

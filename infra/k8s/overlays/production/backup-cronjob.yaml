@@ -64,7 +64,7 @@ spec:
                 - name: BACKUP_BUCKET
                   valueFrom: { configMapKeyRef: { name: cryonix-config, key: BACKUP_BUCKET } }
                 - name: AWS_DEFAULT_REGION
-                  value: ap-south-1
+                  value: ap-southeast-2
               resources:
                 requests: { cpu: 50m, memory: 128Mi }
                 limits: { memory: 256Mi }

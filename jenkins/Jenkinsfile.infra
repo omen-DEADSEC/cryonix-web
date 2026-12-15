@@ -48,7 +48,7 @@ pipeline {
         SLACK_CHANNEL = '#all-finalyearproject'
         TF_IN_AUTOMATION = '1'
         TF_INPUT = '0'
-        AWS_REGION = 'ap-south-1'
+        AWS_REGION = 'ap-southeast-2'
         APPROVER = "${env.CRYONIX_APPROVER}"
         // Slack incoming webhook for the budget alarm (passed to Terraform, never printed)
         TF_VAR_slack_webhook_url = credentials('slack-budget-webhook')
