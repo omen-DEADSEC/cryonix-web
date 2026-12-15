@@ -11,7 +11,7 @@ spec:
       namespace: nginx-gateway
       sectionName: http
   hostnames:
-    - argocd.lb-ip-not-set.nip.io
+    - argocd.54.206.182.90.nip.io
   rules:
     - backendRefs:
         - name: argocd-server

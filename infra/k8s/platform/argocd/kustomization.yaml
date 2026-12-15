@@ -31,7 +31,7 @@ patches:
       - op: add
         path: /data/context
         value: |
-          argocdUrl: http://argocd.lb-ip-not-set.nip.io
+          argocdUrl: http://argocd.54.206.182.90.nip.io
   # The empty notifications secret would overwrite the real token on every apply
   - patch: |-
       $patch: delete

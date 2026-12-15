@@ -14,7 +14,7 @@ spec:
       namespace: nginx-gateway
       sectionName: http
   hostnames:
-    - cryonix.lb-ip-not-set.nip.io
+    - cryonix.54.206.182.90.nip.io
   rules:
     - matches:
         - path: { type: PathPrefix, value: /api }

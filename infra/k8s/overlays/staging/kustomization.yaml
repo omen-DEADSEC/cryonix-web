@@ -20,7 +20,7 @@ configMapGenerator:
     behavior: merge
     literals:
       # Set once the load balancer has its fixed IP (Step 4), e.g. staging.13.233.10.20.nip.io
-      - DJANGO_PUBLIC_HOST=staging.lb-ip-not-set.nip.io
+      - DJANGO_PUBLIC_HOST=staging.54.206.182.90.nip.io
       - MODEL_SERVICE_ENV=staging
 
 images:

@@ -22,10 +22,10 @@ configMapGenerator:
     behavior: merge
     literals:
       # Set once the load balancer has its fixed IP (Step 4), e.g. cryonix.13.233.10.20.nip.io
-      - DJANGO_PUBLIC_HOST=cryonix.lb-ip-not-set.nip.io
+      - DJANGO_PUBLIC_HOST=cryonix.54.206.182.90.nip.io
       - MODEL_SERVICE_ENV=production
       # Terraform output "backups_bucket" (cryonix-backups-<account-id>), set after Step 4
-      - BACKUP_BUCKET=cryonix-backups-account-id-not-set
+      - BACKUP_BUCKET=cryonix-backups-172202811038
 
 images:
   - name: cryonix-backend

@@ -12,7 +12,7 @@ spec:
       namespace: nginx-gateway
       sectionName: http
   hostnames:
-    - grafana.lb-ip-not-set.nip.io
+    - grafana.54.206.182.90.nip.io
   rules:
     - backendRefs:
         - name: grafana

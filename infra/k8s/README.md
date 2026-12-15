@@ -41,7 +41,7 @@ security fixes). The Gateway API is its official successor; NGINX Gateway Fabric
 | `http://argocd.<ip>.nip.io` | Argo CD |
 | `http://grafana.<ip>.nip.io` | Grafana |
 
-The files say `lb-ip-not-set` (and `account-id-not-set` for the backups bucket) until the first
+The files said `lb-ip-not-set` (and `account-id-not-set` for the backups bucket) until the first
 Terraform apply. Fill them in once with
 `bash infra/scripts/set-public-ip.sh <ip> <aws-account-id>` and merge that change.
 
