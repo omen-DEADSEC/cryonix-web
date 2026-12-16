@@ -1,0 +1,206 @@
+// ============================================================================================
+// Cryonix infrastructure pipeline (Terraform in infra/terraform)
+// Starts when a push by omen-DEADSEC to main changes infra/terraform/, or by hand.
+// plan -> your approval (only you, max 1 hour) -> apply. AWS access comes from the IAM role of
+// the Jenkins server; no AWS keys are stored in Jenkins.
+//
+// ACTION:
+//   apply       apply Terraform changes; keeps the cluster in its current power state
+//   plan-only   show what would change
+//   power-on    start the master, workers and load balancer (same data, same address)
+//   power-off   stop the master, scale workers to 0, remove the load balancer (data and IP kept)
+//   destroy     remove the production servers for good; needs typed confirmation DESTROY
+// ============================================================================================
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        ansiColor('xterm')
+        timeout(time: 2, unit: 'HOURS')
+        buildDiscarder(logRotator(numToKeepStr: '50', artifactNumToKeepStr: '20'))
+        disableConcurrentBuilds()
+    }
+
+    parameters {
+        string(name: 'ref', defaultValue: 'refs/heads/main', description: 'Do not change: main branch')
+        choice(name: 'ACTION', choices: ['apply', 'plan-only', 'power-on', 'power-off', 'destroy'], description: 'See the top of jenkins/Jenkinsfile.infra')
+        string(name: 'CONFIRM_DESTROY', defaultValue: '', description: 'For destroy only: type DESTROY')
+    }
+
+    triggers {
+        GenericTrigger(
+            genericVariables: [
+                [key: 'ref', value: '$.ref'],
+                [key: 'pusher', value: '$.pusher.name'],
+                [key: 'changed', value: '$.commits[*].[\'added\',\'modified\',\'removed\'][*]'],
+            ],
+            tokenCredentialId: 'github-webhook-token',
+            causeString: 'Terraform change pushed to $ref by $pusher',
+            regexpFilterText: '$ref $pusher $changed',
+            regexpFilterExpression: '^refs/heads/main omen-DEADSEC .*infra/terraform/.*$',
+            printContributedVariables: false,
+            printPostContent: false
+        )
+    }
+
+    environment {
+        SLACK_CHANNEL = '#finalyearproject'
+        TF_IN_AUTOMATION = '1'
+        TF_INPUT = '0'
+        AWS_REGION = 'ap-southeast-2'
+        APPROVER = "${env.CRYONIX_APPROVER}"
+        // Slack incoming webhook for the budget alarm (passed to Terraform, never printed)
+        TF_VAR_slack_webhook_url = credentials('slack-budget-webhook')
+    }
+
+    stages {
+        stage('1. Checkout') {
+            steps {
+                checkout scm
+                script {
+                    env.SHORT_SHA = sh(script: 'git rev-parse --short=7 HEAD', returnStdout: true).trim()
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} ${params.ACTION} @ ${env.SHORT_SHA}"
+                    if (!fileExists('infra/terraform/versions.tf')) {
+                        error('infra/terraform/versions.tf not found')
+                    }
+                    if (!env.CRYONIX_APPROVER || !env.CRYONIX_TFSTATE_BUCKET) {
+                        error('Set CRYONIX_APPROVER and CRYONIX_TFSTATE_BUCKET in Manage Jenkins > System > Global properties')
+                    }
+                    // Which power state to plan for
+                    if (params.ACTION == 'power-on') {
+                        env.POWER_ON = 'true'
+                    } else if (params.ACTION == 'power-off') {
+                        env.POWER_ON = 'false'
+                    } else {
+                        // Keep whatever state the cluster is in now (a new cluster starts powered on)
+                        def state = sh(returnStdout: true, script: '''
+                            aws ec2 describe-instances --region "$AWS_REGION" \\
+                              --filters Name=tag:Name,Values=cryonix-k3s-master \\
+                                        Name=instance-state-name,Values=pending,running,stopping,stopped \\
+                              --query 'Reservations[].Instances[].State.Name' --output text
+                        ''').trim()
+                        env.POWER_ON = (state == 'stopped' || state == 'stopping') ? 'false' : 'true'
+                    }
+                    echo "Planning with power_on = ${env.POWER_ON}"
+                    if (params.ACTION == 'destroy' && params.CONFIRM_DESTROY != 'DESTROY') {
+                        error('To destroy, run again with CONFIRM_DESTROY = DESTROY')
+                    }
+                }
+            }
+        }
+
+        stage('2. Format and validate') {
+            steps {
+                dir('infra/terraform') {
+                    sh '''
+                        terraform fmt -check -recursive -diff
+                        terraform init -no-color -backend-config=backend.hcl -backend-config="bucket=$CRYONIX_TFSTATE_BUCKET"
+                        terraform validate -no-color
+                        # Offline tests with a simulated AWS provider (tests/plan.tftest.hcl)
+                        terraform test -no-color
+                    '''
+                }
+            }
+        }
+
+        stage('3. Security scan') {
+            steps {
+                sh '''
+                    mkdir -p reports
+                    # Shared Trivy database: wait for other pipelines' scans (see trivy_locked in lib.sh)
+                    mkdir -p "$HOME/.cache"
+                    flock --timeout 1800 "$HOME/.cache/trivy.lock" trivy config --quiet --severity HIGH,CRITICAL --format table infra/terraform | tee reports/trivy-terraform.txt
+                    flock --timeout 1800 "$HOME/.cache/trivy.lock" trivy config --quiet --severity CRITICAL --exit-code 1 infra/terraform
+                '''
+            }
+        }
+
+        stage('4. Plan') {
+            steps {
+                dir('infra/terraform') {
+                    sh '''
+                        mode=""
+                        [ "$ACTION" = "destroy" ] && mode="-destroy"
+                        set +e
+                        terraform plan -no-color -lock-timeout=5m -detailed-exitcode $mode -var "power_on=$POWER_ON" -out=tfplan
+                        code=$?
+                        set -e
+                        [ "$code" -eq 1 ] && exit 1
+                        echo "$code" > plan-exit-code
+                        terraform show -no-color tfplan > ../../reports/terraform-plan.txt
+                    '''
+                }
+                script {
+                    env.HAS_CHANGES = readFile('infra/terraform/plan-exit-code').trim() == '2' ? 'true' : 'false'
+                    def summary = sh(script: "grep -E '^Plan:|No changes' reports/terraform-plan.txt || true", returnStdout: true).trim()
+                    currentBuild.description = summary
+                    echo "Plan summary: ${summary}"
+                }
+                archiveArtifacts artifacts: 'reports/terraform-plan.txt'
+            }
+        }
+
+        stage('5. Approval') {
+            when { expression { params.ACTION != 'plan-only' && env.HAS_CHANGES == 'true' } }
+            steps {
+                slackSend(channel: env.SLACK_CHANNEL, color: params.ACTION == 'destroy' ? 'danger' : 'warning',
+                    message: ":building_construction: Terraform ${params.ACTION} waiting for approval: ${currentBuild.description}. Review the plan: ${env.BUILD_URL}artifact/reports/terraform-plan.txt then approve: ${env.BUILD_URL}input")
+                timeout(time: 1, unit: 'HOURS') {
+                    input(id: 'TerraformApply',
+                        message: "Apply this Terraform plan (${params.ACTION})? ${currentBuild.description}",
+                        ok: params.ACTION == 'destroy' ? 'Destroy' : 'Approve',
+                        submitter: env.APPROVER)
+                }
+            }
+        }
+
+        stage('6. Apply') {
+            when { expression { params.ACTION != 'plan-only' && env.HAS_CHANGES == 'true' } }
+            steps {
+                dir('infra/terraform') {
+                    sh '''
+                        terraform apply -no-color -lock-timeout=5m tfplan
+                        terraform output -no-color > ../../reports/terraform-outputs.txt || true
+                    '''
+                }
+                archiveArtifacts allowEmptyArchive: true, artifacts: 'reports/terraform-outputs.txt'
+            }
+        }
+
+        stage('7. After power-on') {
+            when { expression { params.ACTION == 'power-on' } }
+            steps {
+                script {
+                    // Workers are new after every power-on: remove the dead nodes they replaced.
+                    // Before the first cluster bootstrap Jenkins has no cluster login yet: skip then.
+                    try {
+                        withCredentials([file(credentialsId: 'k8s-jenkins-kubeconfig', variable: 'KUBECONFIG')]) {
+                            sh 'bash jenkins/scripts/cleanup-stale-nodes.sh'
+                        }
+                    } catch (err) {
+                        unstable("Node clean-up skipped or failed: ${err.message}")
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            slackSend(channel: env.SLACK_CHANNEL, color: 'good',
+                message: ":white_check_mark: Terraform ${params.ACTION} finished: ${currentBuild.description ?: 'done'} (${env.BUILD_URL})")
+        }
+        failure {
+            slackSend(channel: env.SLACK_CHANNEL, color: 'danger',
+                message: ":x: Terraform ${params.ACTION} failed (${env.BUILD_URL})")
+        }
+        aborted {
+            slackSend(channel: env.SLACK_CHANNEL, color: '#999999',
+                message: ":no_entry_sign: Terraform ${params.ACTION} was not approved or timed out; nothing was changed. (${env.BUILD_URL})")
+        }
+        cleanup {
+            cleanWs(deleteDirs: true, disableDeferredWipeout: true, notFailBuild: true)
+        }
+    }
+}

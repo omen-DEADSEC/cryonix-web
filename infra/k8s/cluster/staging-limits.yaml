@@ -1,0 +1,29 @@
+# Staging shares the servers with production. This cap stops a staging test (for example the
+# autoscaling load test) from taking the memory and CPU that production needs.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: staging-cap
+  namespace: cryonix-staging
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 3Gi
+    limits.memory: 7Gi
+    pods: "20"
+    persistentvolumeclaims: "2"
+    requests.storage: 10Gi
+    services.loadbalancers: "0"
+    services.nodeports: "0"
+---
+# Default sizes for any container that forgets to set its own (the quota needs them)
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: staging-defaults
+  namespace: cryonix-staging
+spec:
+  limits:
+    - type: Container
+      defaultRequest: { cpu: 50m, memory: 64Mi }
+      default: { memory: 256Mi }

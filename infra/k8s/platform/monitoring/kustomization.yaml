@@ -1,0 +1,241 @@
+# Prometheus + Grafana: kube-prometheus release-0.19 (supports Kubernetes 1.35-1.37), the official
+# plain-YAML monitoring stack, trimmed for 4 GB servers. CRDs are large: apply with --server-side.
+# Grafana: http://grafana.<load-balancer-ip>.nip.io (first login admin / admin, then change it).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - https://github.com/prometheus-operator/kube-prometheus?ref=release-0.19
+  - grafana-route.yaml
+  - grafana-from-gateway.yaml
+  - grafana-storage.yaml
+
+patches:
+  # Grafana 13 tries to download newer versions of its bundled plugins at startup. Its root
+  # filesystem is read-only, so it stopped the bundled Prometheus plugin, failed to replace it and
+  # was left with no Prometheus data source ("Could not find plugin definition"). Keep the
+  # bundled plugins as shipped with the image.
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: grafana
+        namespace: monitoring
+      spec:
+        template:
+          spec:
+            containers:
+              - name: grafana
+                env:
+                  - name: GF_PLUGINS_PREINSTALL_DISABLED
+                    value: "true"
+  # Grafana's settings on the small disk above instead of a temporary emptyDir. Recreate: the
+  # disk can be attached to one server at a time, so the old pod must stop before the new starts.
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: grafana
+        namespace: monitoring
+      spec:
+        strategy:
+          type: Recreate
+          rollingUpdate: null
+        template:
+          spec:
+            volumes:
+              - name: grafana-storage
+                emptyDir: null
+                persistentVolumeClaim:
+                  claimName: grafana-storage
+  # ---- Parts of kube-prometheus this cluster does not use ----
+  # prometheus-adapter would replace k3s's metrics-server as the source of CPU/memory metrics
+  # (v1beta1.metrics.k8s.io) and break the pod autoscaler; blackbox-exporter probes external
+  # sites (not needed); with one copy each, the Prometheus/Alertmanager disruption budgets would
+  # block draining a server.
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: blackbox-exporter
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: prometheus-adapter
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: blackbox-exporter
+  - patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: prometheus-adapter
+  - patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: resource-metrics-server-resources
+  - patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: system:aggregated-metrics-reader
+  - patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: resource-metrics-auth-reader
+        namespace: kube-system
+  - patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: blackbox-exporter
+  - patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: prometheus-adapter
+  - patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: resource-metrics:system:auth-delegator
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: adapter-config
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: blackbox-exporter-configuration
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: blackbox-exporter
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: prometheus-adapter
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: blackbox-exporter
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: prometheus-adapter
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: prometheus-adapter
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: prometheus-k8s
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: alertmanager-main
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: apiregistration.k8s.io/v1
+      kind: APIService
+      metadata:
+        name: v1beta1.metrics.k8s.io
+  - patch: |-
+      $patch: delete
+      apiVersion: monitoring.coreos.com/v1
+      kind: ServiceMonitor
+      metadata:
+        name: blackbox-exporter
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: monitoring.coreos.com/v1
+      kind: ServiceMonitor
+      metadata:
+        name: prometheus-adapter
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: blackbox-exporter
+        namespace: monitoring
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: prometheus-adapter
+        namespace: monitoring
+  # ---- Settings ----
+  # Let the Gateway publish Grafana from this namespace
+  - target: { kind: Namespace, name: monitoring }
+    patch: |-
+      - op: add
+        path: /metadata/labels/cryonix.io~1gateway-access
+        value: "true"
+  # One Prometheus, keeping 3 days of metrics (data lives in the pod; lost on power-off)
+  - target: { group: monitoring.coreos.com, kind: Prometheus, name: k8s }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+      - op: add
+        path: /spec/retention
+        value: 3d
+      - op: replace
+        path: /spec/resources
+        value:
+          requests: { cpu: 100m, memory: 400Mi }
+          limits: { memory: 1Gi }
+  - target: { group: monitoring.coreos.com, kind: Alertmanager, name: main }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1

@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     model_service_env: str = "local"
     model_dir: str = "app/ml/weights"
-    aws_region: str = "ap-south-1"
+    aws_region: str = "ap-southeast-2"
     aws_s3_bucket: str = ""
 
 

@@ -1,0 +1,10 @@
+# Secret scan settings (gitleaks reads this file automatically from the repository root).
+# All of gitleaks's own rules stay on; the exceptions below are narrow and explained.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "setup.sh signs in to a fresh SonarQube with its public default login (admin/admin) once, to replace it; not a secret"
+targetRules = ["curl-auth-user"]
+paths = ['''^infra/tools/setup\.sh$''']
