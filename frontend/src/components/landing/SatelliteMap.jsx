@@ -59,7 +59,12 @@ export default function SatelliteMap({ selected, onSelect, year }) {
       element.type = 'button'
       element.className = 'map-marker'
       element.setAttribute('aria-label', `${area.name}, ${area.valley}`)
-      element.innerHTML = `<span class="map-marker__dot"></span><span class="map-marker__label">${area.name}</span>`
+      const dot = document.createElement('span')
+      dot.className = 'map-marker__dot'
+      const label = document.createElement('span')
+      label.className = 'map-marker__label'
+      label.textContent = area.name
+      element.append(dot, label)
       element.addEventListener('click', () => selectRef.current(area.id))
       markers.current[area.id] = new maplibregl.Marker({ element })
         .setLngLat(area.lngLat)

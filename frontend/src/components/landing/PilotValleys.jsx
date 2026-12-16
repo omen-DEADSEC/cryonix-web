@@ -29,22 +29,22 @@ export default function PilotValleys({ valleys, loading }) {
 
         <Reveal className="valleys">
           <div className="valleys__panel">
-            <div className="valleys__list" role="list">
+            <ul className="valleys__list">
               {AREAS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="listitem"
-                  className={`valley-card ${item.id === selected ? 'is-active' : ''}`}
-                  aria-pressed={item.id === selected}
-                  onClick={() => setSelected(item.id === selected ? null : item.id)}
-                >
-                  <span className="valley-card__valley">{item.valley}</span>
-                  <span className="valley-card__name">{item.name}</span>
-                  <span className="valley-card__villages">{item.villages.join(' · ')}</span>
-                </button>
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className={`valley-card ${item.id === selected ? 'is-active' : ''}`}
+                    aria-pressed={item.id === selected}
+                    onClick={() => setSelected(item.id === selected ? null : item.id)}
+                  >
+                    <span className="valley-card__valley">{item.valley}</span>
+                    <span className="valley-card__name">{item.name}</span>
+                    <span className="valley-card__villages">{item.villages.join(' · ')}</span>
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
 
             <div className="valleys__detail" aria-live="polite">
               {area ? (

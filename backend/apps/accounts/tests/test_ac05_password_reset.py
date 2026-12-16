@@ -12,13 +12,13 @@ import pytest
 from django.urls import reverse
 from rest_framework.authtoken.models import Token
 
-from apps.accounts.tests.factories import STAFF_PASSWORD
+from apps.accounts.tests.factories import STAFF_PASSWORD, new_test_password
 
 pytestmark = pytest.mark.django_db
 
 REQUEST_URL = reverse("auth:password-reset")
 CONFIRM_URL = reverse("auth:password-reset-confirm")
-NEW_PASSWORD = "Snow-Melt-Season-27"
+NEW_PASSWORD = new_test_password()
 SAME_ANSWER = "If this email belongs to a Cryonix account"
 
 
@@ -45,7 +45,7 @@ def test_sends_a_link_to_the_registered_email(api_client, officer, mailoutbox):
     assert response.status_code == 200
     assert len(mailoutbox) == 1
     assert mailoutbox[0].to == ["officer@gbdma.gov.pk"]
-    assert "http://testserver-frontend/reset-password/" in mailoutbox[0].body
+    assert "https://frontend.test/reset-password/" in mailoutbox[0].body
     assert "30 minutes" in mailoutbox[0].body
 
 
@@ -126,7 +126,7 @@ def test_link_works_only_once(api_client, officer, mailoutbox):
     parts = link_parts(mailoutbox[0])
     set_password(api_client, *parts)
 
-    response = set_password(api_client, *parts, password="Another-Strong-Pass-1")
+    response = set_password(api_client, *parts, password=new_test_password())
 
     assert response.status_code == 400
     assert "not valid any more" in response.json()["token"][0]

@@ -163,9 +163,12 @@ ACCOUNT_REQUEST_BLOCKED_EMAIL_DOMAINS = env.list(
     ],
 )
 
-# Address of the React app, used in links inside emails (AC-05)
+# Address of the React app, used in links inside emails (AC-05).
+# Uses https once the site has a certificate (DJANGO_HTTPS=True, see production.py).
+_public_scheme = "https" if env.bool("DJANGO_HTTPS", default=False) else "http"
 FRONTEND_URL = env(
-    "FRONTEND_URL", default=f"http://{PUBLIC_HOST}" if PUBLIC_HOST else "http://localhost:5173"
+    "FRONTEND_URL",
+    default=f"{_public_scheme}://{PUBLIC_HOST}" if PUBLIC_HOST else "http://localhost:5173",
 )
 
 # ---------- Email (Django 6.1 MAILERS) ----------
