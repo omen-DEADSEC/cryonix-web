@@ -1,3 +1,5 @@
+import PropTypes from 'prop-types'
+
 export default function Button({
   variant = 'primary',
   block = false,
@@ -17,4 +19,12 @@ export default function Button({
       {children}
     </button>
   )
+}
+
+Button.propTypes = {
+  variant: PropTypes.oneOf(['primary', 'secondary']),
+  block: PropTypes.bool,
+  busy: PropTypes.bool,
+  disabled: PropTypes.bool,
+  children: PropTypes.node.isRequired,
 }

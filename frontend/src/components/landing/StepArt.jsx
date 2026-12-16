@@ -1,15 +1,20 @@
+import PropTypes from 'prop-types'
+
 // Small drawings for the five steps of "How it works".
 const frame = { viewBox: '0 0 320 200', role: 'img' }
+// Grid lines of the satellite tile in the first drawing, every 40 px
+const GRID_X = [0, 40, 80, 120, 160, 200, 240, 280]
+const GRID_Y = [0, 40, 80, 120, 160]
 
 function Watch() {
   return (
     <svg {...frame} aria-label="Satellite image with a lake outline drawn by the model">
       <rect width="320" height="200" rx="12" fill="#0c2a44" />
-      {Array.from({ length: 8 }).map((_, i) => (
-        <line key={`v${i}`} x1={i * 40} y1="0" x2={i * 40} y2="200" stroke="#174a6b" />
+      {GRID_X.map((x) => (
+        <line key={`v${x}`} x1={x} y1="0" x2={x} y2="200" stroke="#174a6b" />
       ))}
-      {Array.from({ length: 5 }).map((_, i) => (
-        <line key={`h${i}`} x1="0" y1={i * 40} x2="320" y2={i * 40} stroke="#174a6b" />
+      {GRID_Y.map((y) => (
+        <line key={`h${y}`} x1="0" y1={y} x2="320" y2={y} stroke="#174a6b" />
       ))}
       <path
         d="M110 90 C 120 60, 200 55, 215 85 S 200 140, 160 138 S 100 120, 110 90Z"
@@ -183,4 +188,8 @@ const ART = { watch: Watch, flood: Flood, exposure: Exposure, routes: Routes, al
 export default function StepArt({ step }) {
   const Art = ART[step]
   return <Art />
+}
+
+StepArt.propTypes = {
+  step: PropTypes.oneOf(Object.keys(ART)).isRequired,
 }

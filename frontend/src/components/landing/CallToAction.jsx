@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import PropTypes from 'prop-types'
 
 import Reveal from './Reveal'
 
@@ -37,4 +38,8 @@ export default function CallToAction({ notice }) {
       </div>
     </section>
   )
+}
+
+CallToAction.propTypes = {
+  notice: PropTypes.string,
 }

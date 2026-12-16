@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import PropTypes from 'prop-types'
 
 import { LakeIcon } from './icons'
 
@@ -11,4 +12,8 @@ export default function Logo({ to = '/' }) {
       Cryonix
     </Link>
   )
+}
+
+Logo.propTypes = {
+  to: PropTypes.string,
 }

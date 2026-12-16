@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import PropTypes from 'prop-types'
 
 /** Label + input (or textarea) + hint/error, wired up for screen readers. */
 export default function TextField({ label, error, hint, multiline = false, ...inputProps }) {
@@ -31,4 +32,11 @@ export default function TextField({ label, error, hint, multiline = false, ...in
       )}
     </div>
   )
+}
+
+TextField.propTypes = {
+  label: PropTypes.string.isRequired,
+  error: PropTypes.string,
+  hint: PropTypes.string,
+  multiline: PropTypes.bool,
 }

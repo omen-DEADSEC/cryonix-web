@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import PropTypes from 'prop-types'
 
 import * as accounts from '../api/accounts'
 import { AuthContext } from './context'
@@ -39,4 +40,8 @@ export function AuthProvider({ children }) {
     [user, checking, signIn, signOut],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+AuthProvider.propTypes = {
+  children: PropTypes.node.isRequired,
 }

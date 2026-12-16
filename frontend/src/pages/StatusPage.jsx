@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import PropTypes from 'prop-types'
 
 import api from '../api/client'
 
@@ -52,4 +53,10 @@ export default function StatusPage() {
       </ul>
     </main>
   )
+}
+
+StatusRow.propTypes = {
+  name: PropTypes.string.isRequired,
+  state: PropTypes.oneOf(['ok', 'error', 'checking']).isRequired,
+  detail: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
 }

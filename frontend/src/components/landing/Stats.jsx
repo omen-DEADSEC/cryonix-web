@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import PropTypes from 'prop-types'
 
 import { useInView } from '../../hooks/useInView'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
@@ -38,4 +39,9 @@ export default function Stats() {
       </ul>
     </section>
   )
+}
+
+CountUp.propTypes = {
+  to: PropTypes.number.isRequired,
+  run: PropTypes.bool.isRequired,
 }

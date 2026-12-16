@@ -1,3 +1,5 @@
+import PropTypes from 'prop-types'
+
 import Logo from './Logo'
 import MountainIllustration from './MountainIllustration'
 import ThemeToggle from './ThemeToggle'
@@ -38,4 +40,8 @@ export default function AuthLayout({ children }) {
       </main>
     </div>
   )
+}
+
+AuthLayout.propTypes = {
+  children: PropTypes.node.isRequired,
 }

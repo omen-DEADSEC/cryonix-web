@@ -1,4 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom'
+import PropTypes from 'prop-types'
 
 import { useAuth } from './useAuth'
 
@@ -11,4 +12,9 @@ export default function RequireRole({ roles, children }) {
   if (!user) return <Navigate to="/sign-in" replace state={{ from: location.pathname }} />
   if (!roles.includes(user.role)) return <Navigate to={user.home_path} replace />
   return children
+}
+
+RequireRole.propTypes = {
+  roles: PropTypes.arrayOf(PropTypes.string).isRequired,
+  children: PropTypes.node.isRequired,
 }

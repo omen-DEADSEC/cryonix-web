@@ -3,6 +3,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useRef, useState } from 'react'
+import PropTypes from 'prop-types'
 
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { AREAS, IMAGERY_YEARS } from './content'
@@ -111,4 +112,10 @@ export default function SatelliteMap({ selected, onSelect, year }) {
       )}
     </div>
   )
+}
+
+SatelliteMap.propTypes = {
+  selected: PropTypes.string,
+  onSelect: PropTypes.func.isRequired,
+  year: PropTypes.string.isRequired,
 }

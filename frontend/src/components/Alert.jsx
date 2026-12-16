@@ -1,3 +1,5 @@
+import PropTypes from 'prop-types'
+
 /** A message box. Errors are announced at once; other messages politely. */
 export default function Alert({ kind = 'info', children }) {
   if (!children) return null
@@ -6,4 +8,9 @@ export default function Alert({ kind = 'info', children }) {
       {children}
     </div>
   )
+}
+
+Alert.propTypes = {
+  kind: PropTypes.oneOf(['info', 'success', 'error']),
+  children: PropTypes.node,
 }
