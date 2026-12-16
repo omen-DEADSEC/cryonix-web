@@ -14,9 +14,9 @@ status=0
 for image in "$@"; do
   name="${image##*:}"
   log "Trivy: $image"
-  trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+  trivy_locked image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
     --format table "$image" | tee "$reports/trivy-${name}.txt"
-  if ! trivy image --quiet --scanners vuln --severity CRITICAL --ignore-unfixed \
+  if ! trivy_locked image --quiet --scanners vuln --severity CRITICAL --ignore-unfixed \
     --exit-code 1 --format json --output "$reports/trivy-${name}.json" "$image"; then
     warn "$image has CRITICAL vulnerabilities with a fix available"
     status=1

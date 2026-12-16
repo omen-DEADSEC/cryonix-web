@@ -24,6 +24,13 @@ export NODE_IMAGE="node:22-alpine"
 
 repo_root() { git rev-parse --show-toplevel; }
 
+# Trivy keeps one shared vulnerability database; two pipelines scanning at the same time would
+# fail with "cache may be in use by another process". Runs wait for each other (max 30 min).
+trivy_locked() {
+  mkdir -p "${HOME}/.cache"
+  flock --timeout 1800 "${HOME}/.cache/trivy.lock" trivy "$@"
+}
+
 log() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33mWARNING: %s\033[0m\n' "$*" >&2; }
 die() {
