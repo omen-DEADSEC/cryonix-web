@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import PropTypes from 'prop-types'
 
 import { useAuth } from '../auth/useAuth'
 import Button from '../components/Button'
@@ -35,4 +36,8 @@ export default function RoleHomePage({ title }) {
       </main>
     </div>
   )
+}
+
+RoleHomePage.propTypes = {
+  title: PropTypes.string.isRequired,
 }

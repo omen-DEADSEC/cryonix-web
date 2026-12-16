@@ -45,6 +45,62 @@ export default function SetNewPasswordPage() {
     }
   }
 
+  // One of three states: password saved, link no longer valid, or the form.
+  let body
+  if (done) {
+    body = (
+      <>
+        <Alert kind="success">{done}</Alert>
+        <Link to="/sign-in" className="button button--primary button--block">
+          Sign in
+        </Link>
+      </>
+    )
+  } else if (linkInvalid) {
+    body = (
+      <>
+        <Alert kind="error">{message}</Alert>
+        <Link to="/reset-password" className="button button--primary button--block">
+          Ask for a new link
+        </Link>
+      </>
+    )
+  } else {
+    body = (
+      <>
+        <p className="auth-card__subtitle">
+          Use at least 8 characters. Avoid common words and your name.
+        </p>
+        <form className="auth-card__form" onSubmit={submit} noValidate>
+          <Alert kind="error">{message}</Alert>
+          <TextField
+            label="New password"
+            name="new_password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            error={errors.password}
+          />
+          <TextField
+            label="Repeat new password"
+            name="repeat_password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={repeat}
+            onChange={(event) => setRepeat(event.target.value)}
+            error={errors.repeat}
+          />
+          <Button type="submit" block busy={busy}>
+            {busy ? 'Saving…' : 'Save new password'}
+          </Button>
+        </form>
+      </>
+    )
+  }
+
   return (
     <AuthLayout>
       <section className="auth-card" aria-labelledby="new-password-title">
@@ -52,53 +108,7 @@ export default function SetNewPasswordPage() {
           Set a new password
         </h1>
 
-        {done ? (
-          <>
-            <Alert kind="success">{done}</Alert>
-            <Link to="/sign-in" className="button button--primary button--block">
-              Sign in
-            </Link>
-          </>
-        ) : linkInvalid ? (
-          <>
-            <Alert kind="error">{message}</Alert>
-            <Link to="/reset-password" className="button button--primary button--block">
-              Ask for a new link
-            </Link>
-          </>
-        ) : (
-          <>
-            <p className="auth-card__subtitle">
-              Use at least 8 characters. Avoid common words and your name.
-            </p>
-            <form className="auth-card__form" onSubmit={submit} noValidate>
-              <Alert kind="error">{message}</Alert>
-              <TextField
-                label="New password"
-                name="new_password"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                error={errors.password}
-              />
-              <TextField
-                label="Repeat new password"
-                name="repeat_password"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={repeat}
-                onChange={(event) => setRepeat(event.target.value)}
-                error={errors.repeat}
-              />
-              <Button type="submit" block busy={busy}>
-                {busy ? 'Saving…' : 'Save new password'}
-              </Button>
-            </form>
-          </>
-        )}
+        {body}
 
         <Link to="/sign-in" className="back-link">
           <ChevronLeftIcon /> Back to sign in

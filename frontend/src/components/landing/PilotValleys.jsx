@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
+import PropTypes from 'prop-types'
 
 import { AREAS, IMAGERY_YEARS } from './content'
 import Reveal from './Reveal'
@@ -6,6 +7,12 @@ import SectionHeading from './SectionHeading'
 
 // The map library is large, so it loads only when this section is reached.
 const SatelliteMap = lazy(() => import('./SatelliteMap'))
+
+const VALLEY = PropTypes.shape({
+  name: PropTypes.string.isRequired,
+  district: PropTypes.string,
+  villages: PropTypes.arrayOf(PropTypes.string).isRequired,
+})
 
 const ATTRIBUTION_YEARS = { 2018: '2017 & 2018' }
 
@@ -114,4 +121,14 @@ function ValleySummary({ valleys, loading }) {
       ))}
     </ul>
   )
+}
+
+PilotValleys.propTypes = {
+  valleys: PropTypes.arrayOf(VALLEY),
+  loading: PropTypes.bool,
+}
+
+ValleySummary.propTypes = {
+  valleys: PropTypes.arrayOf(VALLEY),
+  loading: PropTypes.bool,
 }
