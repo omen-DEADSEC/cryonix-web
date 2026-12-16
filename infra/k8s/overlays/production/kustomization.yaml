@@ -7,85 +7,99 @@ kind: Kustomization
 namespace: cryonix-production
 
 resources:
-  - ../../base
-  - pdb.yaml
-  - smoke-test-job.yaml
-  - backup-cronjob.yaml
+- ../../base
+- pdb.yaml
+- smoke-test-job.yaml
+- backup-cronjob.yaml
 
 labels:
-  - pairs:
-      app.kubernetes.io/environment: production
-    includeSelectors: false
+- pairs:
+    app.kubernetes.io/environment: production
 
-configMapGenerator:
-  - name: cryonix-config
-    behavior: merge
-    literals:
       # Set once the load balancer has its fixed IP (Step 4), e.g. cryonix.13.233.10.20.nip.io
-      - DJANGO_PUBLIC_HOST=cryonix.54.206.182.90.nip.io
-      - MODEL_SERVICE_ENV=production
       # Terraform output "backups_bucket" (cryonix-backups-<account-id>), set after Step 4
-      - BACKUP_BUCKET=cryonix-backups-172202811038
+configMapGenerator:
+- behavior: merge
+  literals:
+  - DJANGO_PUBLIC_HOST=cryonix.54.206.182.90.nip.io
+  - MODEL_SERVICE_ENV=production
+  - BACKUP_BUCKET=cryonix-backups-172202811038
+  name: cryonix-config
 
 images:
-  - name: cryonix-backend
-    newName: docker.io/kernelsystems/cryonix-images
-    newTag: backend-not-set
-  - name: cryonix-model-service
-    newName: docker.io/kernelsystems/cryonix-images
-    newTag: model-not-set
-  - name: cryonix-frontend
-    newName: docker.io/kernelsystems/cryonix-images
-    newTag: frontend-not-set
+- name: cryonix-backend
+  newName: docker.io/kernelsystems/cryonix-images
+  newTag: backend-edb2f55
+- name: cryonix-frontend
+  newName: docker.io/kernelsystems/cryonix-images
+  newTag: frontend-edb2f55
+- name: cryonix-model-service
+  newName: docker.io/kernelsystems/cryonix-images
+  newTag: model-edb2f55
 
-patches:
   # The database always runs on the master: the master keeps its disk across power-off/power-on,
   # while workers are replaced, so the database disk never has to move between servers
-  - target: { kind: StatefulSet, name: postgis }
-    patch: |-
-      - op: add
-        path: /spec/template/spec/nodeSelector
-        value:
-          cryonix.io/role: master
   # The backup job may read the database
-  - target: { kind: NetworkPolicy, name: postgis-access }
-    patch: |-
-      - op: replace
-        path: /spec/ingress/0/from/0/podSelector/matchExpressions/0/values
-        value: [backend, migrate, postgis-backup]
   # Always at least two copies of the parts users touch, so one can restart without downtime
-  - target: { kind: HorizontalPodAutoscaler, name: backend }
-    patch: |-
-      - op: replace
-        path: /spec/minReplicas
-        value: 2
-      - op: replace
-        path: /spec/maxReplicas
-        value: 4
-  - target: { kind: HorizontalPodAutoscaler, name: frontend }
-    patch: |-
-      - op: replace
-        path: /spec/minReplicas
-        value: 2
-      - op: replace
-        path: /spec/maxReplicas
-        value: 4
-  - target: { kind: Deployment, name: backend }
-    patch: |-
-      - op: replace
-        path: /spec/replicas
-        value: 2
-  - target: { kind: Deployment, name: frontend }
-    patch: |-
-      - op: replace
-        path: /spec/replicas
-        value: 2
+patches:
+- patch: |-
+    - op: add
+      path: /spec/template/spec/nodeSelector
+      value:
+        cryonix.io/role: master
+  target:
+    kind: StatefulSet
+    name: postgis
+- patch: |-
+    - op: replace
+      path: /spec/ingress/0/from/0/podSelector/matchExpressions/0/values
+      value: [backend, migrate, postgis-backup]
+  target:
+    kind: NetworkPolicy
+    name: postgis-access
+- patch: |-
+    - op: replace
+      path: /spec/minReplicas
+      value: 2
+    - op: replace
+      path: /spec/maxReplicas
+      value: 4
+  target:
+    kind: HorizontalPodAutoscaler
+    name: backend
+- patch: |-
+    - op: replace
+      path: /spec/minReplicas
+      value: 2
+    - op: replace
+      path: /spec/maxReplicas
+      value: 4
+  target:
+    kind: HorizontalPodAutoscaler
+    name: frontend
+- patch: |-
+    - op: replace
+      path: /spec/replicas
+      value: 2
+  target:
+    kind: Deployment
+    name: backend
+- patch: |-
+    - op: replace
+      path: /spec/replicas
+      value: 2
+  target:
+    kind: Deployment
+    name: frontend
 
 replacements:
-  - source:
-      kind: ConfigMap
-      name: cryonix-config
-      fieldPath: data.DJANGO_PUBLIC_HOST
-    targets:
-      - select: { kind: HTTPRoute, name: cryonix }
-        fieldPaths: [spec.hostnames.0]
+- source:
+    fieldPath: data.DJANGO_PUBLIC_HOST
+    kind: ConfigMap
+    name: cryonix-config
+  targets:
+  - fieldPaths:
+    - spec.hostnames.0
+    select:
+      kind: HTTPRoute
+      name: cryonix
