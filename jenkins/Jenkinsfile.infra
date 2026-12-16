@@ -108,8 +108,10 @@ pipeline {
             steps {
                 sh '''
                     mkdir -p reports
-                    trivy config --quiet --severity HIGH,CRITICAL --format table infra/terraform | tee reports/trivy-terraform.txt
-                    trivy config --quiet --severity CRITICAL --exit-code 1 infra/terraform
+                    # Shared Trivy database: wait for other pipelines' scans (see trivy_locked in lib.sh)
+                    mkdir -p "$HOME/.cache"
+                    flock --timeout 1800 "$HOME/.cache/trivy.lock" trivy config --quiet --severity HIGH,CRITICAL --format table infra/terraform | tee reports/trivy-terraform.txt
+                    flock --timeout 1800 "$HOME/.cache/trivy.lock" trivy config --quiet --severity CRITICAL --exit-code 1 infra/terraform
                 '''
             }
         }
