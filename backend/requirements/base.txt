@@ -1,5 +1,5 @@
 # Packages every environment needs
-Django>=5.2,<7.0
+Django>=6.1,<7.0  # settings use MAILERS (new in 6.1)
 djangorestframework>=3.16
 django-cors-headers>=4.6
 django-environ>=0.12
