@@ -1,0 +1,240 @@
+/* Split screen used by W01 Sign in and W02 Reset password, and by the other public pages. */
+
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 640fr) minmax(0, 800fr);
+  min-height: 100%;
+}
+
+/* ---------- Left brand panel ---------- */
+
+.brand-panel {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-7) 56px;
+  color: var(--color-sidebar-text);
+  background: var(--color-sidebar-bg);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-20);
+  font-weight: 700;
+  color: var(--color-sidebar-text);
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--color-fixed-white);
+  background: #0b5c8a;
+  border-radius: var(--radius-control);
+}
+
+.brand-panel__art {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.brand-panel__art svg {
+  width: 100%;
+  max-width: 528px;
+  height: auto;
+}
+
+.brand-panel__headline {
+  max-width: 480px;
+  font-size: var(--text-32);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.feature-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature-list__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-sidebar-muted);
+}
+
+.feature-list__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--color-sidebar-text);
+  background: var(--color-sidebar-active);
+  border-radius: var(--radius-control);
+}
+
+/* ---------- Right side ---------- */
+
+.auth__main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-8) var(--space-5);
+  background: var(--color-bg-page);
+}
+
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 460px;
+  padding: var(--space-6) 40px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-hero);
+  box-shadow: var(--shadow-card);
+}
+
+.auth-card--wide {
+  max-width: 560px;
+}
+
+.auth-card__title {
+  font-size: var(--text-24);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.auth-card__subtitle {
+  color: var(--color-text-secondary);
+}
+
+.auth-card__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.auth-card__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.auth-card__footer {
+  color: var(--color-text-secondary);
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-brand-primary);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* ---------- AC-01 public page content ---------- */
+
+.about__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.about__heading {
+  font-size: var(--text-16);
+  font-weight: 700;
+}
+
+.valley-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.valley {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+}
+
+.valley__name {
+  font-weight: 600;
+}
+
+.valley__district,
+.valley__villages {
+  color: var(--color-text-secondary);
+}
+
+.about__actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.about__actions .button {
+  flex: 1;
+}
+
+/* ---------- Small screens: brand panel becomes a header ---------- */
+
+@media (max-width: 960px) {
+  .auth {
+    grid-template-columns: 1fr;
+  }
+
+  .brand-panel {
+    padding: var(--space-5);
+  }
+
+  .brand-panel__art,
+  .feature-list {
+    display: none;
+  }
+
+  .brand-panel__headline {
+    margin-top: var(--space-4);
+    font-size: var(--text-20);
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-card {
+    padding: var(--space-5);
+  }
+
+  .about__actions {
+    flex-direction: column;
+  }
+}

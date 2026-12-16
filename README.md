@@ -116,7 +116,7 @@ pre-commit install
 | Rebuild after changing requirements | `docker compose up --build` |
 | Django migrations | `docker compose exec backend python manage.py makemigrations` then `... migrate` |
 | Django shell | `docker compose exec backend python manage.py shell` |
-| Backend tests | `docker compose exec backend python manage.py test` |
+| Backend tests | `docker compose exec backend pytest` |
 | Model service tests | `docker compose exec model-service pytest` |
 | Python lint / format | `ruff check .` / `ruff format .` |
 | React lint / format | `npm run lint` / `npm run format` (in `frontend/`) |

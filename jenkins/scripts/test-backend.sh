@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Backend checks inside the same image the app runs in (with development tools added):
-# ruff lint + format check, Django tests against a temporary PostGIS, coverage, dependency audit.
+# ruff lint + format check, pytest against a temporary PostGIS, coverage.
 # Writes reports/backend-tests.xml (JUnit), reports/backend-coverage.xml, reports/backend-audit.json
 . "$(dirname "$0")/lib.sh"
 
@@ -51,13 +51,12 @@ log "ruff lint and format check"
 # Project rules from the repository root (ruff.toml is outside the image)
 run_in_image "ruff check --no-cache --config /ruff.toml . && ruff format --no-cache --config /ruff.toml --check ."
 
-log "Django tests with coverage"
-run_in_image "cd /reports && coverage run --rcfile=/dev/null --source=/app --omit='*/migrations/*,/app/manage.py,/app/config/asgi.py,/app/config/wsgi.py' \
-  /app/manage.py test --noinput --testrunner xmlrunner.extra.djangotestrunner.XMLTestRunner apps \
+log "pytest with coverage"
+run_in_image "cd /app && coverage run --rcfile=/dev/null --source=/app \
+  --omit='*/migrations/*,*/tests/*,/app/manage.py,/app/conftest.py,/app/config/asgi.py,/app/config/wsgi.py' \
+  -m pytest --junitxml=/reports/backend-tests.xml \
   && coverage xml -o /reports/backend-coverage.xml && coverage report"
 
-# JUnit file name from xmlrunner, then make coverage paths match the repository for SonarQube
-for f in "$reports"/TEST-*.xml; do [ -e "$f" ] && mv "$f" "$reports/backend-tests-$(basename "$f")"; done
 # Inside the container files are under /app; SonarQube needs them relative to backend/
 sed -i -E "s#<source>[^<]*</source>#<source>${root}/backend</source>#; s#filename=\"/app/#filename=\"#g" \
   "$reports/backend-coverage.xml"

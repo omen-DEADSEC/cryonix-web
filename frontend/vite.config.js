@@ -1,6 +1,11 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// Inside Docker (docker compose --profile frontend) Django is reached by its service name,
+// and Windows folders mounted into Linux need polling to notice saved files.
+const apiTarget = process.env.VITE_PROXY_TARGET ?? 'http://localhost:8000'
+const modelTarget = process.env.VITE_MODEL_PROXY_TARGET ?? 'http://localhost:8001'
+
 // https://vite.dev/config/
 export default defineConfig({
   devtools: {
@@ -8,14 +13,19 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  build: {
+    // The satellite map (maplibre-gl, ~1 MB) is its own chunk, loaded only on the public page.
+    chunkSizeWarningLimit: 1200,
+  },
   server: {
     port: 5173,
+    watch: process.env.VITE_USE_POLLING === 'true' ? { usePolling: true, interval: 300 } : {},
     // In development, forward API calls to the Docker containers,
     // so the browser sees one address and no CORS setup is needed.
     proxy: {
-      '/api': 'http://localhost:8000',
+      '/api': apiTarget,
       '/model': {
-        target: 'http://localhost:8001',
+        target: modelTarget,
         rewrite: (path) => path.replace(/^\/model/, ''),
       },
     },
