@@ -1,0 +1,18 @@
+# Grafana keeps its settings (admin password, users, saved dashboards) in /var/lib/grafana.
+# kube-prometheus uses a temporary emptyDir there, so every restart (power-off/power-on) reset
+# the login to admin/admin. This small EBS disk keeps it. It survives power cycles; deleting this
+# claim deletes the data (StorageClass reclaimPolicy Delete).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: grafana-storage
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: kube-prometheus
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: ebs-gp3
+  resources:
+    requests:
+      storage: 1Gi
