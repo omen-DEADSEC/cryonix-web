@@ -1,0 +1,98 @@
+:root {
+  /* Brand */
+  --color-brand-primary: #0b5c8a;
+  --color-brand-primary-hover: #094b71;
+  --color-brand-on-primary: #ffffff;
+  --color-brand-primary-text: #0b5c8a;
+  --color-focus-ring: rgba(11, 92, 138, 0.35);
+
+  /* Surfaces and text */
+  --color-bg-page: #f8fafc;
+  --color-bg-surface: #ffffff;
+  --color-bg-input: #ffffff;
+  --color-border-default: #e2e8f0;
+  --color-control-track: #e2e8f0;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-placeholder: #94a3b8;
+
+  /* Brand panel (same in both modes) */
+  --color-sidebar-bg: #0c2233;
+  --color-sidebar-active: #17405c;
+  --color-sidebar-text: #ffffff;
+  --color-sidebar-muted: #9db2c6;
+  --color-fixed-white: #ffffff;
+
+  /* Feedback */
+  --color-danger-bg: #fef2f2;
+  --color-danger-border: #fecaca;
+  --color-danger-text: #b91c1c;
+  --color-success-bg: #f0fdf4;
+  --color-success-border: #bbf7d0;
+  --color-success-text: #15803d;
+  --color-info-bg: #eff6ff;
+  --color-info-border: #bfdbfe;
+  --color-info-text: #1e3a8a;
+
+  /* Type: Inter, sizes 12 / 14 / 16 / 20 / 24 / 32 */
+  --font-sans: 'Inter Variable', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --text-12: 0.75rem;
+  --text-14: 0.875rem;
+  --text-16: 1rem;
+  --text-20: 1.25rem;
+  --text-24: 1.5rem;
+  --text-32: 2rem;
+
+  /* 8-point spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 40px;
+  --space-8: 48px;
+
+  /* Radius: controls 8, cards 12, hero card 16 */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-hero: 16px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --color-brand-primary: #38a3d6;
+  --color-brand-primary-hover: #5bb5e0;
+  --color-brand-on-primary: #0b1220;
+  --color-brand-primary-text: #5bb5e0;
+  --color-focus-ring: rgba(56, 163, 214, 0.45);
+
+  --color-bg-page: #0b1220;
+  --color-bg-surface: #111827;
+  --color-bg-input: #0f172a;
+  --color-border-default: #1f2a3a;
+  --color-control-track: #334155;
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #94a3b8;
+  --color-text-placeholder: #64748b;
+
+  --color-sidebar-bg: #08182a;
+
+  --color-danger-bg: rgba(185, 28, 28, 0.15);
+  --color-danger-border: rgba(248, 113, 113, 0.35);
+  --color-danger-text: #fca5a5;
+  --color-success-bg: rgba(21, 128, 61, 0.15);
+  --color-success-border: rgba(74, 222, 128, 0.35);
+  --color-success-text: #86efac;
+  --color-info-bg: rgba(30, 64, 175, 0.2);
+  --color-info-border: rgba(96, 165, 250, 0.35);
+  --color-info-text: #bfdbfe;
+
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
+
+  color-scheme: dark;
+}
