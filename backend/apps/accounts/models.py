@@ -32,6 +32,13 @@ class Role(models.TextChoices):
 STAFF_ROLES = (Role.ADMIN, Role.OFFICER, Role.STAFF)
 
 
+class Theme(models.TextChoices):
+    """Screen theme chosen by the user (DR-06). Empty until the user picks one."""
+
+    LIGHT = "light", "Light"
+    DARK = "dark", "Dark"
+
+
 class User(AbstractUser):
     username = None
     first_name = None
@@ -56,6 +63,10 @@ class User(AbstractUser):
     # Sign-in protection (AC-04): wrong tries in a row and the end of the current lock
     failed_sign_in_count = models.PositiveSmallIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
+
+    # Personal preferences: screen theme (DR-06) and notification emails (DR-04)
+    theme = models.CharField(max_length=5, choices=Theme.choices, blank=True)
+    email_notifications = models.BooleanField(default=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

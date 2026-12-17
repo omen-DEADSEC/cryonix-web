@@ -16,6 +16,7 @@ class UserAdmin(BaseUserAdmin):
         ("Person", {"fields": ("full_name", "role", "village")}),
         ("Consent", {"fields": ("consent_version", "consented_at")}),
         ("Sign-in protection", {"fields": ("failed_sign_in_count", "locked_until")}),
+        ("Preferences", {"fields": ("theme", "email_notifications")}),
         (
             "Django admin permissions",
             {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},

@@ -7,4 +7,11 @@ urlpatterns = [
     path("api/public/", include("apps.places.urls")),
     path("api/accounts/", include("apps.accounts.urls")),
     path("api/auth/", include("apps.accounts.auth_urls")),
+    # Dashboard (signed-in staff)
+    path("api/valleys/", include("apps.places.dashboard_urls")),
+    path("api/monitoring/", include("apps.monitoring.urls")),
+    path("api/reports/", include("apps.reports.urls")),
+    path("api/notifications/", include("apps.notifications.urls")),
+    path("api/settings/", include("apps.system_settings.urls")),
+    path("api/audit-log/", include("apps.audit.urls")),
 ]

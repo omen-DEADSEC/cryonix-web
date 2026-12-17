@@ -125,11 +125,30 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "full_name", "email", "phone", "role", "role_label", "home_path", "village"]
+        fields = [
+            "id",
+            "full_name",
+            "email",
+            "phone",
+            "role",
+            "role_label",
+            "home_path",
+            "village",
+            "theme",
+            "email_notifications",
+        ]
         read_only_fields = fields
 
     def get_home_path(self, user):
         return home_path_for(user)
+
+
+class PreferencesSerializer(serializers.ModelSerializer):
+    """What a signed-in user may change about themselves: theme (DR-06) and emails (DR-04)."""
+
+    class Meta:
+        model = User
+        fields = ["theme", "email_notifications"]
 
 
 # ---------- AC-05 ----------

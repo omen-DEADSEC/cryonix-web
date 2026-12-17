@@ -28,6 +28,7 @@ from .serializers import (
     CommunitySignUpSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
+    PreferencesSerializer,
     SendPhoneCodeSerializer,
     SignInSerializer,
     UserSerializer,
@@ -157,6 +158,13 @@ class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        return Response(UserSerializer(request.user).data)
+
+    def patch(self, request):
+        """Save personal preferences: theme (DR-06) and notification emails (DR-04)."""
+        serializer = PreferencesSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         return Response(UserSerializer(request.user).data)
 
 

@@ -45,6 +45,12 @@ LOCAL_APPS = [
     "apps.core",
     "apps.places",
     "apps.accounts",
+    # Dashboard stories DR-03 to DR-06
+    "apps.audit",
+    "apps.system_settings",
+    "apps.monitoring",
+    "apps.notifications",
+    "apps.reports",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
