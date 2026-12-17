@@ -1,27 +1,55 @@
 import csv
 
+from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.generics import ListAPIView
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsAdmin
+from apps.accounts.permissions import CanViewAuditLog
 
 from .models import AuditEntry
 from .serializers import AuditEntrySerializer
 
 
+class AuditFilter(serializers.Serializer):
+    """Filters of the audit log (AC-10): by user, action and date."""
+
+    category = serializers.ChoiceField(choices=AuditEntry.Category.choices, required=False)
+    actor = serializers.IntegerField(required=False, min_value=1)
+    q = serializers.CharField(required=False, max_length=100, help_text="Words in action or target")
+    start = serializers.DateField(required=False)
+    end = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        if attrs.get("start") and attrs.get("end") and attrs["start"] > attrs["end"]:
+            raise serializers.ValidationError(
+                {"end": ["The end date must be on or after the start date."]}
+            )
+        return attrs
+
+
 def _entries(request):
-    """All entries, or one category (?category=settings). An unknown category is an error."""
-    category = request.query_params.get("category", "")
+    choice = AuditFilter(data=request.query_params)
+    choice.is_valid(raise_exception=True)
+    values = choice.validated_data
     entries = AuditEntry.objects.all()
-    if not category:
-        return entries
-    if category not in AuditEntry.Category.values:
-        raise serializers.ValidationError({"category": ["Unknown category."]})
-    return entries.filter(category=category)
+    if "category" in values:
+        entries = entries.filter(category=values["category"])
+    if "actor" in values:
+        entries = entries.filter(actor_id=values["actor"])
+    if values.get("q"):
+        entries = entries.filter(
+            Q(action__icontains=values["q"]) | Q(target__icontains=values["q"])
+        )
+    if "start" in values:
+        entries = entries.filter(created_at__date__gte=values["start"])
+    if "end" in values:
+        entries = entries.filter(created_at__date__lte=values["end"])
+    return entries
 
 
 class AuditPagination(PageNumberPagination):
@@ -29,9 +57,9 @@ class AuditPagination(PageNumberPagination):
 
 
 class AuditLogView(ListAPIView):
-    """Audit log page (Figma W25). System administrators only. Newest first, 50 per page."""
+    """Audit log page (Figma W25). Roles with "View audit log". Newest first, 50 per page."""
 
-    permission_classes = [IsAdmin]
+    permission_classes = [CanViewAuditLog]
     serializer_class = AuditEntrySerializer
     pagination_class = AuditPagination
 
@@ -42,7 +70,7 @@ class AuditLogView(ListAPIView):
 class AuditLogExportView(APIView):
     """The same entries as a CSV file (the Export button)."""
 
-    permission_classes = [IsAdmin]
+    permission_classes = [CanViewAuditLog]
 
     def get(self, request):
         response = HttpResponse(content_type="text/csv; charset=utf-8")
@@ -63,3 +91,23 @@ class AuditLogExportView(APIView):
                 ]
             )
         return response
+
+
+class AuditActorsView(APIView):
+    """People who appear in the log, for the "User" filter."""
+
+    permission_classes = [CanViewAuditLog]
+
+    def get(self, request):
+        actors = (
+            AuditEntry.objects.filter(actor__isnull=False)
+            .values("actor_id", "actor__full_name", "actor__email")
+            .distinct()
+            .order_by("actor__full_name", "actor__email")
+        )
+        return Response(
+            [
+                {"id": row["actor_id"], "name": row["actor__full_name"] or row["actor__email"]}
+                for row in actors
+            ]
+        )

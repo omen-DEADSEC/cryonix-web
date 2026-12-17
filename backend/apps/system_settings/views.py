@@ -1,7 +1,7 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsAdmin
+from apps.accounts.permissions import CanChangeSettings
 
 from .changes import save_settings
 from .serializers import SystemSettingsSerializer
@@ -9,9 +9,9 @@ from .services import load_settings
 
 
 class SystemSettingsView(APIView):
-    """Settings page (Figma W24). System administrators only."""
+    """Settings page (Figma W24). Roles with "Change settings and thresholds"."""
 
-    permission_classes = [IsAdmin]
+    permission_classes = [CanChangeSettings]
 
     def get(self, request):
         return Response(SystemSettingsSerializer(load_settings()).data)

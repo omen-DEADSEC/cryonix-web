@@ -175,3 +175,16 @@ export const CloseIcon = (props) => (
     <path d="M6 6l12 12M18 6 6 18" />
   </svg>
 )
+
+export const CheckCircleIcon = (props) => (
+  <svg {...base} {...props}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m8 12.5 2.8 2.8L16.5 9.5" />
+  </svg>
+)
+
+export const ShieldIcon = (props) => (
+  <svg {...base} {...props}>
+    <path d="M12 3 5 6v5c0 4.4 3 8.3 7 10 4-1.7 7-5.6 7-10V6l-7-3Z" />
+  </svg>
+)

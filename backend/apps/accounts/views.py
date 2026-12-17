@@ -7,8 +7,6 @@
 /api/auth/sign-in/                    POST  AC-04 staff sign in with email and password
 /api/auth/sign-out/                   POST  AC-04 end this sign-in (deletes the token)
 /api/auth/me/                         GET   AC-04 the signed-in user and their home screen
-                                      PATCH AC-11 name, phone and notification choices
-/api/auth/change-password/            POST  AC-11 change the password while signed in
 /api/auth/password-reset/             POST  AC-05 email a reset link
 /api/auth/password-reset/confirm/     POST  AC-05 set the new password with the link
 """
@@ -30,11 +28,10 @@ from . import services
 from .consent import CONSENT_TEXT, CONSENT_VERSION
 from .serializers import (
     AccountRequestSerializer,
-    ChangePasswordSerializer,
     CommunitySignUpSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
-    ProfileSerializer,
+    PreferencesSerializer,
     SendPhoneCodeSerializer,
     SignInSerializer,
     UserSerializer,
@@ -167,34 +164,11 @@ class MeView(APIView):
         return Response(UserSerializer(request.user).data)
 
     def patch(self, request):
-        """Save the profile (AC-11) and personal preferences (DR-04, DR-06)."""
-        user = request.user
-        before = {"name": user.full_name, "phone": user.phone}
-        serializer = ProfileSerializer(user, data=request.data, partial=True)
+        """Save personal preferences: theme (DR-06) and notification emails (DR-04)."""
+        serializer = PreferencesSerializer(request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        changed = [
-            label
-            for label, old in before.items()
-            if old != (user.full_name if label == "name" else user.phone)
-        ]
-        if changed:
-            record(user, AuditEntry.Category.USERS, "Changed own profile", ", ".join(changed))
-        return Response(UserSerializer(user).data)
-
-
-class ChangePasswordView(APIView):
-    """AC-11: the current password is checked first; the user stays signed in."""
-
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        form = ChangePasswordSerializer(data=request.data, context={"user": request.user})
-        form.is_valid(raise_exception=True)
-        request.user.set_password(form.validated_data["new_password"])
-        request.user.save(update_fields=["password"])
-        record(request.user, AuditEntry.Category.USERS, "Changed own password", request.user.email)
-        return Response({"detail": "Your password is changed."})
+        return Response(UserSerializer(request.user).data)
 
 
 # ---------- AC-05 ----------

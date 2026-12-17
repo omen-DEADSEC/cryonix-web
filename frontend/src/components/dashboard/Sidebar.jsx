@@ -7,7 +7,7 @@ import Logo from '../Logo'
 
 export default function Sidebar() {
   const { user } = useAuth()
-  const sections = navigationFor(user.role, user.home_path)
+  const sections = navigationFor(user)
 
   return (
     <aside className="sidebar" aria-label="Main menu">

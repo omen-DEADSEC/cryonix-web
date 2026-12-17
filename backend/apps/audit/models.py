@@ -1,4 +1,11 @@
-"""Audit log: who did what, and when (Figma W25). DR-05 writes every settings change here."""
+"""Audit log: who did what, and when (Figma W25, AC-10).
+
+Entries cannot be edited or deleted: the model refuses it, and a database trigger (migration
+0003) refuses it even for raw SQL. Only two things may happen to an entry after it is written:
+its user link is cleared if that user is removed (name and role stay), and sample rows may be
+removed. Sign-ins, account and role changes (AC-04 to AC-07) and settings changes (DR-05)
+write entries here.
+"""
 
 from django.conf import settings
 from django.db import models
@@ -31,3 +38,11 @@ class AuditEntry(models.Model):
 
     def __str__(self):
         return f"{self.created_at:%Y-%m-%d %H:%M} {self.actor_name}: {self.action} ({self.target})"
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise PermissionError("Audit entries cannot be changed.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("Audit entries cannot be deleted.")

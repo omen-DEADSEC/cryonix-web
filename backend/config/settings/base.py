@@ -45,6 +45,7 @@ LOCAL_APPS = [
     "apps.core",
     "apps.places",
     "apps.accounts",
+    "apps.organisations",
     # Dashboard stories DR-03 to DR-06
     "apps.audit",
     "apps.system_settings",
@@ -147,6 +148,8 @@ SIGN_IN_MAX_ATTEMPTS = 5
 SIGN_IN_LOCK_MINUTES = 15
 # AC-05: a reset link ends after 30 minutes (and works once: it stops when the password changes)
 PASSWORD_RESET_TIMEOUT = 30 * 60
+# AC-06: the link in the "your account is ready" email ends after 24 hours (and works once)
+ACCOUNT_SETUP_HOURS = 24
 # AC-03: SMS codes for community sign-up
 PHONE_CODE_VALID_MINUTES = 5
 PHONE_CODE_MAX_ATTEMPTS = 5

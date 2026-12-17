@@ -44,10 +44,20 @@ def admin_user(make_user):
 
 
 @pytest.fixture
-def staff_user(make_user):
+def akah(db):
+    """Partner organisation that covers both pilot valleys (data migration)."""
+    from apps.organisations.models import Organisation
+
+    return Organisation.objects.get(name="AKAH")
+
+
+@pytest.fixture
+def staff_user(make_user, akah):
     from apps.accounts.models import Role
 
-    return make_user(email="staff@akah.org", role=Role.STAFF, full_name="Field Coordinator")
+    return make_user(
+        email="staff@akah.org", role=Role.STAFF, full_name="Field Coordinator", organisation=akah
+    )
 
 
 @pytest.fixture

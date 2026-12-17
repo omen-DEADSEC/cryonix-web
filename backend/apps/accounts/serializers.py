@@ -8,7 +8,6 @@ from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers
 
-from apps.notifications.services import kinds_for_role
 from apps.places.models import Village
 
 from .consent import CONSENT_VERSION
@@ -127,8 +126,6 @@ class UserSerializer(serializers.ModelSerializer):
     organisation = serializers.StringRelatedField()
     # What this role may do (AC-09); the web app builds its menus from it
     permissions = serializers.SerializerMethodField()
-    # Notification types this role receives; the profile shows a switch for each (AC-11)
-    notification_kinds = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -143,9 +140,6 @@ class UserSerializer(serializers.ModelSerializer):
             "village",
             "theme",
             "email_notifications",
-            "lake_notifications",
-            "node_notifications",
-            "notification_kinds",
             "organisation",
             "permissions",
         ]
@@ -157,63 +151,13 @@ class UserSerializer(serializers.ModelSerializer):
     def get_permissions(self, user):
         return allowed_actions(user.role)
 
-    def get_notification_kinds(self, user):
-        return kinds_for_role(user.role)
 
-
-class ProfileSerializer(serializers.ModelSerializer):
-    """What a signed-in user may change about themselves: name and phone (AC-11), theme
-    (DR-06), notification emails (DR-04) and each notification type (AC-11)."""
-
-    full_name = serializers.CharField(max_length=150, required=False)
-    phone = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+class PreferencesSerializer(serializers.ModelSerializer):
+    """What a signed-in user may change about themselves: theme (DR-06) and emails (DR-04)."""
 
     class Meta:
         model = User
-        fields = [
-            "full_name",
-            "phone",
-            "theme",
-            "email_notifications",
-            "lake_notifications",
-            "node_notifications",
-        ]
-
-    def validate_full_name(self, value):
-        name = " ".join(value.split())
-        if len(name) < 2:
-            raise serializers.ValidationError("Write your name (at least 2 characters).")
-        return name
-
-    def validate_phone(self, value):
-        if not value or not value.strip():
-            return None  # the phone number is optional for staff
-        try:
-            phone = normalise_phone(value)
-        except DjangoValidationError as error:
-            raise serializers.ValidationError(error.messages) from error
-        if User.objects.filter(phone=phone).exclude(pk=self.instance.pk).exists():
-            raise serializers.ValidationError("Another account already uses this number.")
-        return phone
-
-
-class ChangePasswordSerializer(serializers.Serializer):
-    """AC-11: change the password while signed in; the current one is asked first."""
-
-    current_password = serializers.CharField(trim_whitespace=False)
-    new_password = serializers.CharField(trim_whitespace=False)
-
-    def validate_current_password(self, value):
-        if not self.context["user"].check_password(value):
-            raise serializers.ValidationError("Your current password is not right.")
-        return value
-
-    def validate(self, attrs):
-        try:
-            password_validation.validate_password(attrs["new_password"], self.context["user"])
-        except DjangoValidationError as error:
-            raise serializers.ValidationError({"new_password": list(error.messages)}) from error
-        return attrs
+        fields = ["theme", "email_notifications"]
 
 
 # ---------- AC-05 ----------

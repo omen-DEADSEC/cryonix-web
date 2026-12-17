@@ -3,7 +3,7 @@ from django.utils.text import slugify
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsDashboardUser
+from apps.accounts.permissions import CanDownloadReports
 from apps.monitoring.services import IS_SAMPLE
 
 from .catalogue import REPORTS
@@ -16,7 +16,7 @@ CONTENT_TYPES = {"pdf": "application/pdf", "csv": "text/csv; charset=utf-8"}
 class ReportListView(APIView):
     """The report cards on the Reports page."""
 
-    permission_classes = [IsDashboardUser]
+    permission_classes = [CanDownloadReports]
 
     def get(self, request):
         return Response(
@@ -39,13 +39,13 @@ class ReportDownloadView(APIView):
     ("format" is reserved by Django REST framework, hence "file_type").
     """
 
-    permission_classes = [IsDashboardUser]
+    permission_classes = [CanDownloadReports]
 
     def get(self, request, key):
         report = REPORTS.get(key)
         if report is None:
             raise Http404
-        choice = ReportRequestSerializer(data=request.query_params)
+        choice = ReportRequestSerializer(data=request.query_params, context={"request": request})
         choice.is_valid(raise_exception=True)
         valley, start, end, file_type = (
             choice.validated_data[name] for name in ("valley", "start", "end", "file_type")

@@ -240,9 +240,16 @@ def test_audit_log_is_exported_as_csv(client_for, admin_user):
     assert rows[1][4:6] == ["Changed threshold", "Advisory: 5% → 6%"]
 
 
-@pytest.mark.parametrize("who", ["officer", "staff_user"])
-def test_only_system_administrators_see_the_audit_log(client_for, request, who):
-    client = client_for(request.getfixturevalue(who))
+def test_officers_may_read_the_audit_log(client_for, officer):
+    """The role table (AC-09, Figma W22) gives "View audit log" to officers too."""
+    client = client_for(officer)
+
+    assert client.get(AUDIT_URL).status_code == 200
+    assert client.get(reverse("audit:export")).status_code == 200
+
+
+def test_organisation_staff_may_not_read_the_audit_log(client_for, staff_user):
+    client = client_for(staff_user)
 
     assert client.get(AUDIT_URL).status_code == 403
     assert client.get(reverse("audit:export")).status_code == 403

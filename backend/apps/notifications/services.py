@@ -22,26 +22,13 @@ RECIPIENT_ROLES = {
     Notification.Kind.NODE: (Role.ADMIN, Role.OFFICER),
 }
 
-# AC-11: the switch on the user's profile for each notification type
-CHOICE_FIELDS = {
-    Notification.Kind.LAKE: "lake_notifications",
-    Notification.Kind.NODE: "node_notifications",
-}
-
 LEVEL_NAMES = {"advisory": "Advisory", "watch": "Watch", "warning": "Warning"}
 
 
-def kinds_for_role(role):
-    """Notification types a role can receive, for the switches on the profile page (AC-11)."""
-    return [kind for kind, roles in RECIPIENT_ROLES.items() if role in roles]
-
-
 def recipients_for(kind, valley_name=None):
-    """Active users whose role hears about `kind` and who have not switched that type off
-    (AC-11). Organisation staff only hear about the valleys of their organisation (AC-08)."""
-    users = User.objects.filter(
-        is_active=True, role__in=RECIPIENT_ROLES[kind], **{CHOICE_FIELDS[kind]: True}
-    )
+    """Active users whose role hears about `kind`. Organisation staff only hear about the
+    valleys of their organisation (AC-08)."""
+    users = User.objects.filter(is_active=True, role__in=RECIPIENT_ROLES[kind])
     if valley_name is None:
         return users
     return users.filter(~Q(role=Role.STAFF) | Q(organisation__valleys__name=valley_name)).distinct()

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useState } from 'react'
 
 import { readApiError } from '../api/client'
 
@@ -50,33 +50,4 @@ export function useDialogForm(initial, send, onDone) {
   }
 
   return { form, setField, update, busy, errors, message, submit }
-}
-
-/**
- * Loads `fetcher(valleyId)` for the valley chosen in the top bar, again when it changes.
- * Returns the answer's `results` (null while loading) and an error message.
- */
-export function useValleyData(fetcher) {
-  const { valley } = useValley()
-  const [state, setState] = useState({ key: null, results: null, error: null })
-  const valleyId = valley?.id ?? null
-
-  useEffect(() => {
-    if (valleyId == null) return undefined
-    let current = true
-    fetcher(valleyId)
-      .then((body) => current && setState({ key: valleyId, results: body.results, error: null }))
-      .catch(
-        (failure) =>
-          current &&
-          setState({ key: valleyId, results: null, error: readApiError(failure).message }),
-      )
-    return () => {
-      current = false
-    }
-  }, [fetcher, valleyId])
-
-  // Answers for an older valley are not shown while the new one loads
-  const fresh = state.key === valleyId
-  return { valley, results: fresh ? state.results : null, error: fresh ? state.error : null }
 }

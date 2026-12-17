@@ -14,4 +14,7 @@ urlpatterns = [
     path("api/notifications/", include("apps.notifications.urls")),
     path("api/settings/", include("apps.system_settings.urls")),
     path("api/audit-log/", include("apps.audit.urls")),
+    # Administration (AC-06 to AC-09)
+    path("api/users/", include("apps.accounts.admin_urls")),
+    path("api/organisations/", include("apps.organisations.urls")),
 ]

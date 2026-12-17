@@ -3,8 +3,9 @@ from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny
 
 from apps.accounts.permissions import IsDashboardUser
+from apps.organisations.services import visible_valleys
 
-from .models import Valley, Village
+from .models import Village
 from .serializers import ValleySerializer, VillageSerializer
 
 
@@ -27,4 +28,11 @@ class ValleyListView(ListAPIView):
     permission_classes = [IsDashboardUser]
     serializer_class = ValleySerializer
     pagination_class = None
-    queryset = Valley.objects.annotate(village_count=Count("villages")).order_by("name")
+
+    def get_queryset(self):
+        # Organisation staff see their organisation's valleys only (AC-08)
+        return (
+            visible_valleys(self.request.user)
+            .annotate(village_count=Count("villages"))
+            .order_by("name")
+        )

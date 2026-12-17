@@ -1,12 +1,11 @@
 import { Link } from 'react-router-dom'
 
 import { useAuth } from '../../auth/useAuth'
+import { ACTIONS } from '../../dashboard/navigation'
 import { SearchIcon } from '../icons'
 import ThemeToggle from '../ThemeToggle'
 import NotificationBell from './NotificationBell'
 import ValleyPicker from './ValleyPicker'
-
-const CAN_CREATE_ALERTS = ['admin', 'officer']
 
 // Top bar from Figma: valley picker, search, sample-data label, theme, bell, Create alert.
 export default function TopBar() {
@@ -30,7 +29,7 @@ export default function TopBar() {
         </span>
         <ThemeToggle />
         <NotificationBell />
-        {CAN_CREATE_ALERTS.includes(user.role) && (
+        {user.permissions?.includes(ACTIONS.createAlerts) && (
           <Link to="/alerts/new" className="button button--primary topbar__cta">
             Create alert
           </Link>

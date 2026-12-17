@@ -75,9 +75,6 @@ class User(AbstractUser):
     # Personal preferences: screen theme (DR-06) and notification emails (DR-04)
     theme = models.CharField(max_length=5, choices=Theme.choices, blank=True)
     email_notifications = models.BooleanField(default=True)
-    # AC-11: which notification types the user wants at all (dashboard and email)
-    lake_notifications = models.BooleanField(default=True)
-    node_notifications = models.BooleanField(default=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
