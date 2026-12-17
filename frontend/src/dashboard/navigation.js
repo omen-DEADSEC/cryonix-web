@@ -1,5 +1,7 @@
-// Sidebar of the dashboard (Figma W03–W26), with the roles that see each item.
-// `ready: false` items open the "later sprint" page until their stories are built.
+// Sidebar of the dashboard (Figma W03–W26). Each item names the action it needs (AC-09):
+// the signed-in user's `permissions` (from /api/auth/me/) decide what is shown.
+// Items without `ready: true` open the "later sprint" page until their stories are built;
+// ready items have their own route in App.jsx.
 import {
   BuildingIcon,
   CheckSquareIcon,
@@ -18,24 +20,46 @@ import {
 } from '../components/icons'
 
 export const STAFF_ROLES = ['admin', 'officer', 'staff']
-const OFFICERS = ['admin', 'officer']
-const ADMINS = ['admin']
+
+// Same keys as backend/apps/accounts/roles.py (class Action)
+export const ACTIONS = {
+  viewLakes: 'view_lakes',
+  reviewLakes: 'review_lakes',
+  viewExposure: 'view_exposure',
+  planEvacuation: 'plan_evacuation',
+  manageShelters: 'manage_shelters',
+  createAlerts: 'create_alerts',
+  viewNetwork: 'view_network',
+  downloadReports: 'download_reports',
+  manageUsers: 'manage_users',
+  changeSettings: 'change_settings',
+  viewAuditLog: 'view_audit_log',
+}
 
 export const NAV_SECTIONS = [
   {
     title: null,
-    items: [{ key: 'overview', label: 'Overview', icon: HomeIcon, roles: STAFF_ROLES, home: true }],
+    items: [
+      { key: 'overview', label: 'Overview', icon: HomeIcon, needs: ACTIONS.viewLakes, home: true },
+    ],
   },
   {
     title: 'Monitoring',
     items: [
-      { key: 'lakes', label: 'Lakes', path: '/lakes', icon: LakeIcon, roles: STAFF_ROLES },
+      {
+        key: 'lakes',
+        label: 'Lakes',
+        path: '/lakes',
+        icon: LakeIcon,
+        needs: ACTIONS.viewLakes,
+        ready: true,
+      },
       {
         key: 'review',
         label: 'Review queue',
         path: '/review-queue',
         icon: CheckSquareIcon,
-        roles: OFFICERS,
+        needs: ACTIONS.reviewLakes,
       },
     ],
   },
@@ -47,48 +71,58 @@ export const NAV_SECTIONS = [
         label: 'Flood scenarios',
         path: '/flood-scenarios',
         icon: WavesIcon,
-        roles: STAFF_ROLES,
+        needs: ACTIONS.viewExposure,
       },
       {
         key: 'exposure',
         label: 'Exposure',
         path: '/exposure',
         icon: PeopleIcon,
-        roles: STAFF_ROLES,
+        needs: ACTIONS.viewExposure,
+        ready: true,
       },
       {
         key: 'evacuation',
         label: 'Evacuation',
         path: '/evacuation',
         icon: RouteIcon,
-        roles: STAFF_ROLES,
+        needs: ACTIONS.planEvacuation,
       },
       {
         key: 'shelters',
         label: 'Shelters',
         path: '/shelters',
         icon: ShelterIcon,
-        roles: STAFF_ROLES,
+        needs: ACTIONS.manageShelters,
+        ready: true,
       },
     ],
   },
   {
     title: 'Alerting',
     items: [
-      { key: 'alerts', label: 'Alerts', path: '/alerts', icon: TriangleIcon, roles: STAFF_ROLES },
+      {
+        key: 'alerts',
+        label: 'Alerts',
+        path: '/alerts',
+        icon: TriangleIcon,
+        needs: ACTIONS.viewLakes,
+        ready: true,
+      },
       {
         key: 'network',
         label: 'Network health',
         path: '/network',
         icon: SignalIcon,
-        roles: OFFICERS,
+        needs: ACTIONS.viewNetwork,
+        ready: true,
       },
       {
         key: 'reports',
         label: 'Reports',
         path: '/reports',
         icon: FileIcon,
-        roles: STAFF_ROLES,
+        needs: ACTIONS.downloadReports,
         ready: true,
       },
     ],
@@ -96,20 +130,28 @@ export const NAV_SECTIONS = [
   {
     title: 'Administration',
     items: [
-      { key: 'users', label: 'Users and roles', path: '/users', icon: UserIcon, roles: ADMINS },
+      {
+        key: 'users',
+        label: 'Users and roles',
+        path: '/users',
+        icon: UserIcon,
+        needs: ACTIONS.manageUsers,
+        ready: true,
+      },
       {
         key: 'organisations',
         label: 'Organisations',
         path: '/organisations',
         icon: BuildingIcon,
-        roles: ADMINS,
+        needs: ACTIONS.manageUsers,
+        ready: true,
       },
       {
         key: 'settings',
         label: 'Settings',
         path: '/settings',
         icon: GearIcon,
-        roles: ADMINS,
+        needs: ACTIONS.changeSettings,
         ready: true,
       },
       {
@@ -117,7 +159,7 @@ export const NAV_SECTIONS = [
         label: 'Audit log',
         path: '/audit-log',
         icon: ListIcon,
-        roles: ADMINS,
+        needs: ACTIONS.viewAuditLog,
         ready: true,
       },
     ],
@@ -129,12 +171,13 @@ export const LATER_PAGES = NAV_SECTIONS.flatMap((section) => section.items).filt
   (item) => item.path && !item.ready,
 )
 
-/** The sidebar for one role: sections without any visible item are dropped. */
-export function navigationFor(role, homePath) {
+/** The sidebar for one user: items they may not use are hidden, then empty sections. */
+export function navigationFor(user) {
+  const allowed = new Set(user.permissions ?? [])
   return NAV_SECTIONS.map((section) => ({
     ...section,
     items: section.items
-      .filter((item) => item.roles.includes(role))
-      .map((item) => (item.home ? { ...item, path: homePath } : item)),
+      .filter((item) => allowed.has(item.needs))
+      .map((item) => (item.home ? { ...item, path: user.home_path } : item)),
   })).filter((section) => section.items.length > 0)
 }

@@ -26,3 +26,22 @@ export const exportAuditLog = (params) =>
 
 // DR-06 (and DR-04 email choice): personal preferences on the account
 export const savePreferences = (values) => api.patch('/auth/me/', values).then(data)
+
+// DR-01: the overview of one valley and the detail pages its numbers open
+const forValley = (path) => (valleyId) => api.get(path, { params: { valley: valleyId } }).then(data)
+export const getOverview = forValley('/monitoring/overview/')
+export const getLakes = forValley('/monitoring/lakes/')
+export const getAlerts = forValley('/monitoring/alerts/')
+export const getExposure = forValley('/monitoring/exposure/')
+export const getShelters = forValley('/monitoring/shelters/')
+export const getNodes = forValley('/monitoring/nodes/')
+
+// AC-11: name, phone and notification choices (same endpoint as the preferences) and password
+export const saveProfile = savePreferences
+export const changePassword = (currentPassword, newPassword) =>
+  api
+    .post('/auth/change-password/', {
+      current_password: currentPassword,
+      new_password: newPassword,
+    })
+    .then(data)

@@ -57,6 +57,14 @@ class User(AbstractUser):
         blank=True,
         related_name="residents",
     )
+    # Staff belong to an organisation, which decides the valleys they see (AC-08)
+    organisation = models.ForeignKey(
+        "organisations.Organisation",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="members",
+    )
     consent_version = models.CharField(max_length=20, blank=True)
     consented_at = models.DateTimeField(null=True, blank=True)
 
@@ -67,6 +75,9 @@ class User(AbstractUser):
     # Personal preferences: screen theme (DR-06) and notification emails (DR-04)
     theme = models.CharField(max_length=5, choices=Theme.choices, blank=True)
     email_notifications = models.BooleanField(default=True)
+    # AC-11: which notification types the user wants at all (dashboard and email)
+    lake_notifications = models.BooleanField(default=True)
+    node_notifications = models.BooleanField(default=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
@@ -124,6 +135,24 @@ class AccountRequest(models.Model):
     reason = models.TextField(max_length=1000)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.WAITING)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    # The administrator's decision (AC-06)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="decided_requests",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(max_length=500, blank=True)
+    account = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="account_request",
+    )
 
     class Meta:
         ordering = ["-created_at"]

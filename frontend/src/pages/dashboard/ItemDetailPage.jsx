@@ -7,9 +7,8 @@ import { getLake, getNode } from '../../api/dashboard'
 import Alert from '../../components/Alert'
 import Badge from '../../components/dashboard/Badge'
 import PageHeader from '../../components/dashboard/PageHeader'
-import { whenText } from '../../dashboard/format'
+import { LEVEL_TONES, whenText } from '../../dashboard/format'
 
-const LEVEL_TONES = { baseline: 'grey', advisory: 'yellow', watch: 'orange', warning: 'red' }
 const title = (text) => text.charAt(0).toUpperCase() + text.slice(1)
 
 function LakeFacts({ lake }) {
