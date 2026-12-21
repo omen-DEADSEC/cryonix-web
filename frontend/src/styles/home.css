@@ -1,0 +1,66 @@
+/* Placeholder home screens for each role until the dashboards are built. */
+
+.home {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.home__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-sidebar-bg);
+}
+
+.home__bar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.home__bar .button {
+  height: 40px;
+  color: var(--color-sidebar-text);
+  border-color: var(--color-sidebar-active);
+}
+
+.home__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-5);
+}
+
+.home__title {
+  font-size: var(--text-24);
+  font-weight: 700;
+}
+
+.home__muted {
+  color: var(--color-text-secondary);
+}
+
+.status-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.status-list li {
+  margin: var(--space-3) 0;
+}
+
+.status-list pre {
+  padding: var(--space-2);
+  font-size: var(--text-12);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-control);
+  overflow: auto;
+}
