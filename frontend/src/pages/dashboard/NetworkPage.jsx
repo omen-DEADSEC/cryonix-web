@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { getNodes } from '../../api/dashboard'
 import Badge from '../../components/dashboard/Badge'
 import DataTable from '../../components/dashboard/DataTable'
+import MapPanel from '../../components/dashboard/MapPanel'
 import StatCard from '../../components/dashboard/StatCard'
 import ValleyPage from '../../components/dashboard/ValleyPage'
 import { AlertIcon, BellIcon, SignalIcon } from '../../components/icons'
@@ -75,6 +76,27 @@ export default function NetworkPage() {
                 note={`${weakest.code} ${weakest.name}`}
               />
             </div>
+            <section className="card section-gap-bottom" aria-labelledby="network-map-title">
+              <h2 id="network-map-title" className="card__title">
+                Network map
+              </h2>
+              <MapPanel
+                points={{ nodes: nodes.map((node) => ({ ...node, online: !node.is_silent })) }}
+                layers={['nodes']}
+                legend={
+                  <ul className="map-legend" aria-label="Node state">
+                    <li>
+                      <span className="map-legend__dot valley-marker--node" />
+                      Online
+                    </li>
+                    <li>
+                      <span className="map-legend__dot valley-marker--silent" />
+                      Silent
+                    </li>
+                  </ul>
+                }
+              />
+            </section>
             <DataTable columns={COLUMNS} rows={nodes} rowKey="code" caption="Network nodes" />
           </>
         )

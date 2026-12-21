@@ -2,6 +2,7 @@
 
 import csv
 import io
+from xml.sax.saxutils import escape
 
 from django.utils import timezone
 from reportlab.lib import colors
@@ -9,7 +10,6 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from xml.sax.saxutils import escape
 
 SAMPLE_NOTICE = (
     "Sample data: Sprint 1 uses invented lakes, nodes, alerts and plans for testing. "
@@ -64,7 +64,12 @@ def as_pdf(report, rows, subtitle, is_sample):
                     ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                     ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
                     ("FONTSIZE", (0, 0), (-1, -1), 9),
-                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F1F5F9")]),
+                    (
+                        "ROWBACKGROUNDS",
+                        (0, 1),
+                        (-1, -1),
+                        [colors.white, colors.HexColor("#F1F5F9")],
+                    ),
                     ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#CBD5E1")),
                     ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                     ("TOPPADDING", (0, 0), (-1, -1), 4),
@@ -74,7 +79,9 @@ def as_pdf(report, rows, subtitle, is_sample):
         )
         story.append(table)
     else:
-        story.append(Paragraph("Nothing to report for this valley and date range.", styles["Normal"]))
+        story.append(
+            Paragraph("Nothing to report for this valley and date range.", styles["Normal"])
+        )
 
     generated = timezone.localtime().strftime("%Y-%m-%d %H:%M")
 

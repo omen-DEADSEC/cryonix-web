@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { getExposure } from '../../api/dashboard'
+import { getExposure, getOverview } from '../../api/dashboard'
 import DataTable from '../../components/dashboard/DataTable'
+import MapPanel from '../../components/dashboard/MapPanel'
 import StatCard from '../../components/dashboard/StatCard'
 import ValleyPage from '../../components/dashboard/ValleyPage'
 import { BuildingIcon, PeopleIcon, ShieldIcon, WavesIcon } from '../../components/icons'
@@ -26,6 +27,8 @@ const total = (rows, field) => rows.reduce((sum, row) => sum + row[field], 0)
 // Figma W09: people, buildings and services inside each flood scenario of the valley.
 export default function ExposurePage() {
   const data = useValleyData(getExposure)
+  // Lake and shelter positions for the map come with the overview of the same valley
+  const places = useValleyData(getOverview).results?.map
   const [chosen, setChosen] = useState(null)
 
   return (
@@ -74,6 +77,22 @@ export default function ExposurePage() {
                 note={scenario}
               />
             </div>
+            {places && (
+              <section className="card section-gap-bottom" aria-labelledby="exposure-map-title">
+                <h2 id="exposure-map-title" className="card__title">
+                  Lakes in this scenario and shelters
+                </h2>
+                <MapPanel
+                  points={{
+                    lakes: places.lakes.filter((lake) =>
+                      shown.some((row) => row.lake === lake.code),
+                    ),
+                    shelters: places.shelters,
+                  }}
+                  layers={['lakes', 'shelters']}
+                />
+              </section>
+            )}
             <DataTable columns={COLUMNS} rows={shown} rowKey="lake" caption="Exposure per lake" />
             <p className="info-banner">
               <ShieldIcon />

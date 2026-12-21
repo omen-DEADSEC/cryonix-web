@@ -1,28 +1,21 @@
 import PropTypes from 'prop-types'
-import { lazy, Suspense, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { getOverview } from '../../api/dashboard'
 import Badge from '../../components/dashboard/Badge'
+import MapPanel from '../../components/dashboard/MapPanel'
 import StatCard from '../../components/dashboard/StatCard'
 import ValleyPage from '../../components/dashboard/ValleyPage'
 import { LakeIcon, PeopleIcon, ShelterIcon, SignalIcon, TriangleIcon } from '../../components/icons'
 import { formatNumber, LEVEL_LABELS, LEVEL_TONES, whenText } from '../../dashboard/format'
 import { useValleyData } from '../../dashboard/hooks'
 
-// The map library is large, so it loads only on this page.
-const ValleyMap = lazy(() => import('../../components/dashboard/ValleyMap'))
-
 const LAYERS = [
   { key: 'lakes', label: 'Lakes' },
   { key: 'shelters', label: 'Shelters' },
   { key: 'nodes', label: 'LoRa nodes' },
 ]
-const ITEM_PATHS = {
-  lakes: (point) => `/lakes/${point.code}`,
-  shelters: () => '/shelters',
-  nodes: (point) => `/network/${point.code}`,
-}
 
 function KeyNumbers({ data }) {
   const { lakes, nodes, shelters } = data
@@ -179,7 +172,6 @@ LastDelivery.propTypes = {
 // Every number opens its detail page.
 export default function OverviewPage() {
   const data = useValleyData(getOverview)
-  const navigate = useNavigate()
   const [layers, setLayers] = useState(['lakes', 'shelters', 'nodes'])
 
   const toggle = (key) =>
@@ -217,27 +209,20 @@ export default function OverviewPage() {
                   ))}
                 </div>
               </div>
-              <Suspense
-                fallback={<div className="valley-map valley-map--loading">Loading map…</div>}
-              >
-                <ValleyMap
-                  points={overview.map}
-                  layers={layers}
-                  onOpen={(layer, point) => navigate(ITEM_PATHS[layer](point))}
-                />
-              </Suspense>
-              <ul className="map-legend" aria-label="Lake levels">
-                {['baseline', 'advisory', 'watch', 'warning'].map((level) => (
-                  <li key={level}>
-                    <span className={`map-legend__dot valley-marker--${level}`} />
-                    {LEVEL_LABELS[level]}
-                  </li>
-                ))}
-              </ul>
-              <p className="map-credit">
-                Imagery: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus
-                Sentinel data 2024). Positions are sample points.
-              </p>
+              <MapPanel
+                points={overview.map}
+                layers={layers}
+                legend={
+                  <ul className="map-legend" aria-label="Lake levels">
+                    {['baseline', 'advisory', 'watch', 'warning'].map((level) => (
+                      <li key={level}>
+                        <span className={`map-legend__dot valley-marker--${level}`} />
+                        {LEVEL_LABELS[level]}
+                      </li>
+                    ))}
+                  </ul>
+                }
+              />
             </section>
             <div className="overview-side">
               <NeedsAttention rows={overview.needs_attention} />

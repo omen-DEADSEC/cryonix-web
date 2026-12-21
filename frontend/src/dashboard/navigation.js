@@ -1,6 +1,7 @@
 // Sidebar of the dashboard (Figma W03–W26). Each item names the action it needs (AC-09):
 // the signed-in user's `permissions` (from /api/auth/me/) decide what is shown.
-// Items without `ready: true` open the "later sprint" page until their stories are built.
+// Items without `ready: true` open the "later sprint" page until their stories are built;
+// ready items have their own route in App.jsx.
 import {
   BuildingIcon,
   CheckSquareIcon,
@@ -45,7 +46,14 @@ export const NAV_SECTIONS = [
   {
     title: 'Monitoring',
     items: [
-      { key: 'lakes', label: 'Lakes', path: '/lakes', icon: LakeIcon, needs: ACTIONS.viewLakes },
+      {
+        key: 'lakes',
+        label: 'Lakes',
+        path: '/lakes',
+        icon: LakeIcon,
+        needs: ACTIONS.viewLakes,
+        ready: true,
+      },
       {
         key: 'review',
         label: 'Review queue',
@@ -71,6 +79,7 @@ export const NAV_SECTIONS = [
         path: '/exposure',
         icon: PeopleIcon,
         needs: ACTIONS.viewExposure,
+        ready: true,
       },
       {
         key: 'evacuation',
@@ -85,6 +94,7 @@ export const NAV_SECTIONS = [
         path: '/shelters',
         icon: ShelterIcon,
         needs: ACTIONS.manageShelters,
+        ready: true,
       },
     ],
   },
@@ -97,6 +107,7 @@ export const NAV_SECTIONS = [
         path: '/alerts',
         icon: TriangleIcon,
         needs: ACTIONS.viewLakes,
+        ready: true,
       },
       {
         key: 'network',
@@ -104,6 +115,7 @@ export const NAV_SECTIONS = [
         path: '/network',
         icon: SignalIcon,
         needs: ACTIONS.viewNetwork,
+        ready: true,
       },
       {
         key: 'reports',

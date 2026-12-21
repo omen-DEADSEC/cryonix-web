@@ -5,9 +5,9 @@ date range. Time-stamped data (lake passes, alerts, silent periods) is limited t
 plans (evacuation, assembly points, exposure) are the current plan for the valley.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, time
-from typing import Callable
 
 from django.utils import timezone
 

@@ -56,8 +56,9 @@ def test_every_report_is_saved_as_pdf(client_for, officer, ghizer, key):
     assert response.status_code == 200
     assert response["Content-Type"] == "application/pdf"
     assert response.content.startswith(b"%PDF-")
-    assert f'filename="cryonix-{key}-ghizer-2026-12-01-2026-12-16.pdf"' in (
-        response["Content-Disposition"]
+    assert (
+        f'filename="cryonix-{key}-ghizer-2026-12-01-2026-12-16.pdf"'
+        in (response["Content-Disposition"])
     )
 
 
@@ -122,7 +123,9 @@ def test_lakes_without_a_pass_in_the_range_are_left_out(client_for, officer, ghi
 def test_silent_minutes_count_only_inside_the_range(client_for, officer, ghizer):
     december = csv_rows(download(client_for(officer), "network-health", ghizer))
     november = csv_rows(
-        download(client_for(officer), "network-health", ghizer, start="2026-11-01", end="2026-11-30")
+        download(
+            client_for(officer), "network-health", ghizer, start="2026-11-01", end="2026-11-30"
+        )
     )
 
     relay_december = next(row for row in december if row[0] == "R-03")
@@ -133,7 +136,9 @@ def test_silent_minutes_count_only_inside_the_range(client_for, officer, ghizer)
 
 def test_empty_range_gives_a_file_with_headings_only(client_for, officer, ghizer):
     rows = csv_rows(
-        download(client_for(officer), "alert-delivery", ghizer, start="2025-01-01", end="2025-01-31")
+        download(
+            client_for(officer), "alert-delivery", ghizer, start="2025-01-01", end="2025-01-31"
+        )
     )
 
     assert len(rows) == 1
@@ -152,7 +157,9 @@ def test_empty_pdf_still_downloads(client_for, officer, ghizer):
 
 
 def test_end_before_start_is_refused(client_for, officer, ghizer):
-    response = download(client_for(officer), "lake-status", ghizer, start="2026-12-16", end="2026-12-01")
+    response = download(
+        client_for(officer), "lake-status", ghizer, start="2026-12-16", end="2026-12-01"
+    )
 
     assert response.status_code == 400
     assert "on or after the start date" in response.json()["end"][0]

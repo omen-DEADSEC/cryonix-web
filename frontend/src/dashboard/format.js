@@ -34,3 +34,26 @@ export const STAFF_ROLE_OPTIONS = [
 
 /** Account status from the backend (AC-06/07) as shown in Figma W21. */
 export const STATUS_LABELS = { active: 'Active', invited: 'Invited', off: 'Switched off' }
+
+/** Lake and alert levels (Figma W03, W04, W14). */
+export const LEVEL_TONES = {
+  baseline: 'grey',
+  advisory: 'yellow',
+  watch: 'orange',
+  warning: 'red',
+  all_clear: 'green',
+}
+export const LEVEL_LABELS = {
+  baseline: 'Baseline',
+  advisory: 'Advisory',
+  watch: 'Watch',
+  warning: 'Warning',
+  all_clear: 'All clear',
+}
+
+/** Shelter status (W12) and node state (W17). */
+export const SHELTER_TONES = { open: 'green', filling: 'yellow', full: 'red' }
+export const SHELTER_LABELS = { open: 'Open', filling: 'Filling', full: 'Full' }
+
+/** 1240 → "1,240" */
+export const formatNumber = (value) => Number(value).toLocaleString('en-US')
