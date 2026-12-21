@@ -12,6 +12,9 @@ from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
+from apps.audit.models import AuditEntry
+from apps.audit.services import record
+
 from . import sms
 from .models import STAFF_ROLES, AccountRequest, PhoneVerification, Role, User
 
@@ -136,11 +139,13 @@ def sign_in(email: str, password: str) -> tuple[str, User | None]:
     if not user.check_password(password) or not user.is_active:
         user.register_failed_sign_in()
         if user.is_locked:
+            record(user, AuditEntry.Category.USERS, "Locked after wrong passwords", user.email)
             return SignInResult.LOCKED, user
         return SignInResult.WRONG, None
     user.clear_failed_sign_ins()
     user.last_login = timezone.now()
     user.save(update_fields=["last_login"])
+    record(user, AuditEntry.Category.USERS, "Signed in", user.email)  # AC-10
     return SignInResult.OK, user
 
 
