@@ -64,10 +64,11 @@ export function ChangePasswordDialog({ onClose, onSaved }) {
     { current_password: '', new_password: '', repeat: '' },
     (values) => {
       if (values.new_password !== values.repeat) {
-        // Checked here so the server is not asked; shown like a server answer
-        return Promise.reject({
-          response: { status: 400, data: { repeat: ['The two passwords are not the same.'] } },
-        })
+        // Checked here so the server is not asked; shaped like a server answer so the form
+        // shows it under the "Repeat new password" field
+        const mismatch = new Error('The two passwords are not the same.')
+        mismatch.response = { status: 400, data: { repeat: [mismatch.message] } }
+        return Promise.reject(mismatch)
       }
       return changePassword(values.current_password, values.new_password)
     },
