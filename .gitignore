@@ -46,8 +46,9 @@ frontend/dist/
 Thumbs.db
 
 # ---------- CI ----------
-# Test results, coverage and scan reports written by the Jenkins pipelines
-reports/
+# Test results, coverage and scan reports written by the Jenkins pipelines (repository root only;
+# a plain "reports/" would also hide backend/apps/reports, the DR-03 reports app)
+/reports/
 
 # ---------- Infrastructure ----------
 .terraform/

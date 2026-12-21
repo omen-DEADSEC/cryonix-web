@@ -8,3 +8,9 @@ useDefault = true
 description = "setup.sh signs in to a fresh SonarQube with its public default login (admin/admin) once, to replace it; not a secret"
 targetRules = ["curl-auth-user"]
 paths = ['''^infra/tools/setup\.sh$''']
+
+[[allowlists]]
+description = "Commit 3949a31 (FC-14..18) had a fixed test-only password in a test helper; it was replaced by random passwords in the next commit. The commit is already on develop and history cannot be rewritten, so only this commit and file are allowed."
+condition = "AND"
+commits = ["3949a31b635ea8ea73d842b3239190e64ca387e4"]
+paths = ['''^backend/apps/accounts/tests/factories\.py$''']

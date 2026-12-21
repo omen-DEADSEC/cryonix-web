@@ -36,12 +36,22 @@ DJANGO_APPS = [
 
 THIRD_PARTY_APPS = [
     "rest_framework",
+    "rest_framework.authtoken",
     "corsheaders",
 ]
 
-# Cryonix apps: add each new module here, e.g. "apps.accounts"
+# Cryonix apps: add each new module here
 LOCAL_APPS = [
     "apps.core",
+    "apps.places",
+    "apps.accounts",
+    "apps.organisations",
+    # Dashboard stories DR-03 to DR-06
+    "apps.audit",
+    "apps.system_settings",
+    "apps.monitoring",
+    "apps.notifications",
+    "apps.reports",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -91,6 +101,9 @@ DATABASES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# ---------- Users and sign-in ----------
+AUTH_USER_MODEL = "accounts.User"
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -113,12 +126,81 @@ MEDIA_ROOT = BASE_DIR / "media"
 # ---------- Django REST Framework ----------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    # Limits for the public forms, per IP address (views set throttle_scope)
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {
+        "account_request": env("THROTTLE_ACCOUNT_REQUEST", default="5/hour"),
+        "phone_code": env("THROTTLE_PHONE_CODE", default="10/hour"),
+        "sign_in": env("THROTTLE_SIGN_IN", default="30/minute"),
+        "password_reset": env("THROTTLE_PASSWORD_RESET", default="10/hour"),
+    },
 }
+
+# ---------- Accounts (AC-02 to AC-05) ----------
+# AC-04: wrong passwords in a row before the account is locked, and for how long
+SIGN_IN_MAX_ATTEMPTS = 5
+SIGN_IN_LOCK_MINUTES = 15
+# AC-05: a reset link ends after 30 minutes (and works once: it stops when the password changes)
+PASSWORD_RESET_TIMEOUT = 30 * 60
+# AC-06: the link in the "your account is ready" email ends after 24 hours (and works once)
+ACCOUNT_SETUP_HOURS = 24
+# AC-03: SMS codes for community sign-up
+PHONE_CODE_VALID_MINUTES = 5
+PHONE_CODE_MAX_ATTEMPTS = 5
+PHONE_CODE_RESEND_SECONDS = 60
+SMS_BACKEND = env("SMS_BACKEND", default="console")
+# AC-02: staff must use an official address, not a personal mailbox
+ACCOUNT_REQUEST_BLOCKED_EMAIL_DOMAINS = env.list(
+    "ACCOUNT_REQUEST_BLOCKED_EMAIL_DOMAINS",
+    default=[
+        "gmail.com",
+        "googlemail.com",
+        "yahoo.com",
+        "hotmail.com",
+        "outlook.com",
+        "live.com",
+        "icloud.com",
+        "aol.com",
+        "proton.me",
+        "protonmail.com",
+    ],
+)
+
+# Address of the React app, used in links inside emails (AC-05).
+# Uses https once the site has a certificate (DJANGO_HTTPS=True, see production.py).
+_public_scheme = "https" if env.bool("DJANGO_HTTPS", default=False) else "http"
+FRONTEND_URL = env(
+    "FRONTEND_URL",
+    default=f"{_public_scheme}://{PUBLIC_HOST}" if PUBLIC_HOST else "http://localhost:5173",
+)
+
+# ---------- Email (Django 6.1 MAILERS) ----------
+# Locally emails are printed in the backend log. On AWS set EMAIL_URL, for example
+# smtp+tls://user:password@email-smtp.ap-southeast-2.amazonaws.com:587
+_email = env.email_url("EMAIL_URL", default="consolemail://")
+_smtp_options = {
+    "host": _email.get("EMAIL_HOST", ""),
+    "port": _email.get("EMAIL_PORT"),
+    "username": _email.get("EMAIL_HOST_USER", ""),
+    "password": _email.get("EMAIL_HOST_PASSWORD", ""),
+    "use_tls": _email.get("EMAIL_USE_TLS", False),
+    "use_ssl": _email.get("EMAIL_USE_SSL", False),
+}
+MAILERS = {
+    "default": {
+        "BACKEND": _email["EMAIL_BACKEND"],
+        "OPTIONS": _smtp_options if _email["EMAIL_BACKEND"].endswith("smtp.EmailBackend") else {},
+    },
+}
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Cryonix <no-reply@cryonix.local>")
+# Extra addresses told about new account requests, besides active administrators
+ADMINS = [("Cryonix admin", email) for email in env.list("CRYONIX_ADMIN_EMAILS", default=[])]
 
 # ---------- CORS / CSRF ----------
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
