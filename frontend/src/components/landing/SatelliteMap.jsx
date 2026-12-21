@@ -1,22 +1,13 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-import * as maplibregl from 'maplibre-gl'
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 
 import { useReducedMotion } from '../../hooks/useReducedMotion'
+import { createSentinelMap, maplibregl, sentinelTiles } from '../../utils/mapImagery'
 import { AREAS, IMAGERY_YEARS } from './content'
 
-// Real Sentinel-2 imagery (EOX "Sentinel-2 cloudless", one cloud-free picture of the Earth per
-// year). Licence: free for non-commercial use with the attribution shown under the map.
-const tilesFor = (year) => [
-  `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-${year}_3857/default/g/{z}/{y}/{x}.jpg`,
-]
-// MapLibre finds its worker next to its own file, which breaks once Vite bundles it; point
-// it at the worker file that Vite serves (dev) or copies into the build (production).
-maplibregl.setWorkerUrl(workerUrl)
-
+// Real Sentinel-2 imagery: see utils/mapImagery.js for the source and licence.
 const OVERVIEW = { center: [72.95, 36.22], zoom: 7.6 }
 
 export default function SatelliteMap({ selected, onSelect, year }) {
@@ -33,26 +24,10 @@ export default function SatelliteMap({ selected, onSelect, year }) {
 
   // Create the map once.
   useEffect(() => {
-    const instance = new maplibregl.Map({
-      container: container.current,
-      style: {
-        version: 8,
-        sources: {
-          s2: { type: 'raster', tiles: tilesFor(IMAGERY_YEARS.at(-1)), tileSize: 256, maxzoom: 14 },
-        },
-        layers: [{ id: 's2', type: 'raster', source: 's2' }],
-      },
+    const instance = createSentinelMap(container.current, {
+      year: IMAGERY_YEARS.at(-1),
       ...OVERVIEW,
-      attributionControl: false,
-      cooperativeGestures: true,
-      maxZoom: 14,
-    })
-    instance.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
-    instance.on('error', (event) => {
-      if (event?.sourceId === 's2' || event?.tile) setFailed(true)
-    })
-    instance.on('data', (event) => {
-      if (event.sourceId === 's2' && event.tile) setFailed(false)
+      onImagery: (ok) => setFailed(!ok),
     })
 
     AREAS.forEach((area) => {
@@ -84,7 +59,7 @@ export default function SatelliteMap({ selected, onSelect, year }) {
   useEffect(() => {
     const instance = map.current
     if (!instance) return
-    const apply = () => instance.getSource('s2')?.setTiles(tilesFor(year))
+    const apply = () => instance.getSource('s2')?.setTiles(sentinelTiles(year))
     if (instance.isStyleLoaded()) apply()
     else instance.once('load', apply)
   }, [year])

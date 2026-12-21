@@ -1,6 +1,8 @@
 import { useId } from 'react'
 import PropTypes from 'prop-types'
 
+import FieldMessage from './FieldMessage'
+
 /** Label + input (or textarea) + hint/error, wired up for screen readers. */
 export default function TextField({ label, error, hint, multiline = false, ...inputProps }) {
   const id = useId()
@@ -19,17 +21,7 @@ export default function TextField({ label, error, hint, multiline = false, ...in
         aria-describedby={error || hint ? messageId : undefined}
         {...inputProps}
       />
-      {error ? (
-        <span id={messageId} className="field__error">
-          {error}
-        </span>
-      ) : (
-        hint && (
-          <span id={messageId} className="field__hint">
-            {hint}
-          </span>
-        )
-      )}
+      <FieldMessage id={messageId} error={error} hint={hint} />
     </div>
   )
 }

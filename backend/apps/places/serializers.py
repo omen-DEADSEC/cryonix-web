@@ -17,3 +17,13 @@ class PilotValleySerializer(serializers.ModelSerializer):
     class Meta:
         model = Valley
         fields = ["name", "district", "description", "villages"]
+
+
+class ValleySerializer(serializers.ModelSerializer):
+    """Valleys for the dashboard: the valley picker, reports (DR-03) and settings (DR-05)."""
+
+    village_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Valley
+        fields = ["id", "name", "district", "is_pilot", "village_count"]

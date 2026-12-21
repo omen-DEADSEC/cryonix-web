@@ -13,7 +13,7 @@ export default function SignInPage() {
   const { user, checking, signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(location.state?.email ?? '') // from account set-up (AC-06)
   const [password, setPassword] = useState('')
   const [keepSignedIn, setKeepSignedIn] = useState(false)
   const [errors, setErrors] = useState({})

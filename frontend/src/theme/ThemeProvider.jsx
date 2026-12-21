@@ -3,8 +3,9 @@ import PropTypes from 'prop-types'
 
 import { ThemeContext } from './context'
 
-// Light / dark mode from the Figma file. The choice is remembered in this browser;
-// the first visit follows the system setting.
+// Light / dark mode from the Figma file (DR-06). The choice is remembered in this browser;
+// the first visit follows the system setting. Signed-in users also keep it on their account
+// (see AuthProvider and ThemeToggle), so it follows them to any browser.
 const STORAGE_KEY = 'cryonix-theme'
 
 function readSavedTheme() {
@@ -33,7 +34,7 @@ export function ThemeProvider({ children }) {
     () => setTheme((current) => (current === 'dark' ? 'light' : 'dark')),
     [],
   )
-  const value = useMemo(() => ({ theme, toggleTheme }), [theme, toggleTheme])
+  const value = useMemo(() => ({ theme, setTheme, toggleTheme }), [theme, toggleTheme])
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
