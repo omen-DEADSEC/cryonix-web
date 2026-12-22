@@ -1,8 +1,13 @@
 # Pod autoscaling: add copies when average CPU passes 70% of the requested CPU.
 # Uses metrics-server, which k3s installs by default. Overlays change min/max.
+# Sync wave 3: Argo CD only moves to the next wave when the current one is healthy, and an
+# autoscaler is healthy only once its Deployment (wave 2) exists. In wave 0 they deadlocked the
+# release: the Deployments were never created.
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
   name: backend
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: backend }
@@ -17,6 +22,8 @@ spec:
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
   name: model-service
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: model-service }
@@ -31,6 +38,8 @@ spec:
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
   name: frontend
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: frontend }
