@@ -1,7 +1,10 @@
 # Keep at least one copy running while servers are drained or replaced (e.g. autoscaler scale-down)
+# Sync wave 3: after the Deployments they protect (wave 2), like the autoscalers.
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
   name: backend
 spec:
   minAvailable: 1
@@ -11,6 +14,8 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
   name: frontend
 spec:
   minAvailable: 1

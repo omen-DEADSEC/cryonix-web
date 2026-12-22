@@ -29,13 +29,13 @@ configMapGenerator:
 images:
 - name: cryonix-backend
   newName: docker.io/kernelsystems/cryonix-images
-  newTag: backend-85af6ba
+  newTag: backend-b08bbb8
 - name: cryonix-frontend
   newName: docker.io/kernelsystems/cryonix-images
-  newTag: frontend-85af6ba
+  newTag: frontend-b08bbb8
 - name: cryonix-model-service
   newName: docker.io/kernelsystems/cryonix-images
-  newTag: model-85af6ba
+  newTag: model-b08bbb8
 
   # The database always runs on the master: the master keeps its disk across power-off/power-on,
   # while workers are replaced, so the database disk never has to move between servers

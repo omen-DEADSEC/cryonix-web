@@ -9,6 +9,9 @@ metadata:
   labels:
     app.kubernetes.io/name: postgis-backup
     app.kubernetes.io/component: backup
+  annotations:
+    # After the app (wave 2): one failed nightly run must not block a release in wave 0
+    argocd.argoproj.io/sync-wave: "3"
 spec:
   schedule: "30 21 * * *" # 21:30 UTC = 02:30 PKT
   timeZone: Etc/UTC
