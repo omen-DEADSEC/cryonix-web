@@ -116,7 +116,9 @@ pre-commit install
 | Rebuild after changing requirements | `docker compose up --build` |
 | Django migrations | `docker compose exec backend python manage.py makemigrations` then `... migrate` |
 | Django shell | `docker compose exec backend python manage.py shell` |
-| Fetch satellite images and map the lakes (on AWS it runs by itself, see Settings) | `docker compose exec backend python manage.py fetch_satellite_images` |
+| Fetch satellite images, map and flag the lakes, read the weather (on AWS it runs by itself, see Settings) | `docker compose exec backend python manage.py fetch_satellite_images` |
+| Read the weather forecast for the flagged lakes now | `docker compose exec backend python manage.py check_weather` |
+| Show a heat wave in winter (test data; the command above brings the real forecast back) | `docker compose exec backend python manage.py check_weather --test-heat-wave` |
 | Backend tests | `docker compose exec backend pytest` |
 | Model service tests | `docker compose exec model-service pytest` |
 | Python lint / format | `ruff check .` / `ruff format .` |

@@ -8,6 +8,7 @@ import { createSentinelMap, maplibregl, satelliteAndMapStyle } from '../../utils
 const IMAGERY_YEAR = '2024'
 const OUTLINE_COLOUR = '#38e0ff'
 const EARLIER_COLOUR = '#ffffff'
+const UNCERTAIN_COLOUR = '#ff9f1c'
 
 function boundsOf(outlines) {
   const bounds = new maplibregl.LngLatBounds()
@@ -18,7 +19,7 @@ function boundsOf(outlines) {
 
 const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry })
 
-function addOutlineLayers(map, outline, other) {
+function addOutlineLayers(map, { outline, other, uncertain }) {
   map.addSource('outline', { type: 'geojson', data: feature(outline) })
   map.addLayer({
     id: 'outline-fill',
@@ -26,6 +27,15 @@ function addOutlineLayers(map, outline, other) {
     source: 'outline',
     paint: { 'fill-color': OUTLINE_COLOUR, 'fill-opacity': 0.25 },
   })
+  if (uncertain) {
+    map.addSource('uncertain', { type: 'geojson', data: feature(uncertain) })
+    map.addLayer({
+      id: 'uncertain-fill',
+      type: 'fill',
+      source: 'uncertain',
+      paint: { 'fill-color': UNCERTAIN_COLOUR, 'fill-opacity': 0.55 },
+    })
+  }
   map.addLayer({
     id: 'outline-line',
     type: 'line',
@@ -43,16 +53,17 @@ function addOutlineLayers(map, outline, other) {
 }
 
 // LM-05 (Figma W05): the outline of one lake on satellite imagery or on the drawn map.
-// `other` is a second outline, dashed, to compare with. A new outline makes a new map (`key`
+// `other` is a second outline, dashed, to compare with. `uncertain` are the parts that only
+// some models call water, in orange (LM-09). A new outline makes a new map (`key`
 // in the callers), so nothing of the previous one is left.
-export default function OutlineMap({ outline, other, view, label }) {
+export default function OutlineMap({ outline, other, uncertain, view, label }) {
   const container = useRef(null)
   const map = useRef(null)
   const [failed, setFailed] = useState(false)
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    const bounds = boundsOf(other ? [outline, other] : [outline])
+    const bounds = boundsOf([outline, other, uncertain].filter(Boolean))
     const instance = createSentinelMap(container.current, {
       center: bounds.getCenter(),
       zoom: 13,
@@ -62,7 +73,7 @@ export default function OutlineMap({ outline, other, view, label }) {
     })
     instance.fitBounds(bounds, { padding: 45, duration: 0 })
     instance.on('load', () => {
-      addOutlineLayers(instance, outline, other)
+      addOutlineLayers(instance, { outline, other, uncertain })
       setReady(true)
     })
     map.current = instance
@@ -70,7 +81,7 @@ export default function OutlineMap({ outline, other, view, label }) {
       instance.remove()
       map.current = null
     }
-  }, [outline, other])
+  }, [outline, other, uncertain])
 
   useEffect(() => {
     if (!ready || !map.current) return
@@ -99,6 +110,7 @@ const outlineShape = PropTypes.shape({
 OutlineMap.propTypes = {
   outline: outlineShape.isRequired,
   other: outlineShape,
+  uncertain: outlineShape,
   view: PropTypes.oneOf(['satellite', 'map']).isRequired,
   label: PropTypes.string.isRequired,
 }

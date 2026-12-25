@@ -248,8 +248,12 @@ LAKE_DATA_SOURCE = "apps.lakes.sample_source"
 LAKE_MIN_AREA_HA = 1  # 0.01 km2; smaller water bodies are left out
 LAKE_CLOUD_LIMIT = 0.2  # a lake with this share under cloud counts as hidden
 LAKE_RADAR_WINDOW_DAYS = 3  # a radar image this close in time stands in for a cloudy one
+LAKE_MIN_AGREEMENT = 70  # percent; below it a lake carries the label "needs review" (LM-09)
 IMAGE_SEARCH_OVERLAP_DAYS = 7  # look back, because some images are published late
 IMAGE_MAX_ATTEMPTS = 5  # then a download is given up and shown as failed
+
+# Module that delivers the weather forecast (see apps/lakes/weather.py)
+WEATHER_SOURCE = "apps.lakes.open_meteo"
 
 # ---------- Logging: everything to stdout, so Docker and Kubernetes collect it ----------
 LOGGING = {

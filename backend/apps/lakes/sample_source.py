@@ -11,8 +11,9 @@ from datetime import datetime, timedelta
 from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.utils import timezone
 
+from .agreement import compare_models
 from .models import Lake, SatelliteImage
-from .source import Scene, SourceError
+from .source import Scene, SourceError, Water
 
 # First pass after the sample history, per valley, and the days between passes
 FIRST_PASS = {
@@ -25,6 +26,10 @@ PASS_TIME = {"S2": (10, 40), "S1": (18, 5)}
 
 CLOUD_PATTERN = (12, 64, 8, 91, 21)  # percent, repeated pass after pass
 SIZE_PATTERN = (0.008, 0.015, 0.011, 0.019, 0.013)  # share of the area, repeated
+# Lakes that change after the history, so that the review queue has something to show (LM-06)
+LAKE_CHANGE = {"L-002": -0.08, "L-003": 0.17}
+# How much larger the second, invented model draws each lake (LM-09); 0.1 for the others
+SECOND_MODEL = {"L-001": 0.064, "L-002": 0.136, "L-003": 0.64, "L-004": 0.087}
 FAILS_FIRST_TIME = 3  # every third Sentinel-1 download fails on its first try
 
 
@@ -105,7 +110,11 @@ def outlines(image):
     found = []
     for lake in lakes:
         known = lake.measurements.filter(image__acquired_at__lt=HISTORY_END).first()
-        found += [_resized(part, share) for part in known.outline] if known else []
+        change = (1 + share) * (1 + LAKE_CHANGE.get(lake.code, 0)) - 1
+        second = SECOND_MODEL.get(lake.code, 0.1)
+        for part in known.outline if known else []:
+            first_model = _resized(part, change)
+            found.append(compare_models([first_model, _resized(first_model, second)]))
     if lakes:
-        found.append(_pond_beside(lakes[0].location))
+        found.append(Water(_pond_beside(lakes[0].location)))
     return found

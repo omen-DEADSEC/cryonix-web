@@ -4,11 +4,12 @@
 
     search(valley, since, until) -> list[Scene]   images taken in that period
     download(image)                               fetch one image; raises SourceError
-    outlines(image) -> list[Polygon]              water outlines in one image; raises SourceError
+    outlines(image) -> list[Water]                water found in one image; raises SourceError
 
 Sprint 2 uses `apps.lakes.sample_source` (temporary data). When the model is trained, add a
 module with the same three functions that downloads real images and asks the model service for
-the outlines, and change the setting. Nothing else has to change.
+the outlines, and change the setting. Nothing else has to change. With two or more models,
+`agreement.compare_models` turns their outlines of one lake into a `Water` (LM-09).
 """
 
 from dataclasses import dataclass
@@ -16,7 +17,7 @@ from datetime import datetime
 from importlib import import_module
 
 from django.conf import settings
-from django.contrib.gis.geos import MultiPolygon
+from django.contrib.gis.geos import MultiPolygon, Polygon
 
 
 class SourceError(Exception):
@@ -31,6 +32,16 @@ class Scene:
     cloud_percent: int | None = None
     clouds: MultiPolygon | None = None
     is_sample: bool = False
+
+
+@dataclass(frozen=True)
+class Water:
+    """One water body: its outline, how far the models agree on it (percent), and the parts
+    that only some models call water. A single model gives an outline only."""
+
+    outline: Polygon
+    agreement_percent: int | None = None
+    uncertain: MultiPolygon | None = None
 
 
 def get_source():

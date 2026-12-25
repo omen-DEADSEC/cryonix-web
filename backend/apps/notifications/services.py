@@ -36,11 +36,12 @@ def kinds_for_role(role):
     return [kind for kind, roles in RECIPIENT_ROLES.items() if role in roles]
 
 
-def recipients_for(kind, valley_name=None):
+def recipients_for(kind, valley_name=None, roles=None):
     """Active users whose role hears about `kind` and who have not switched that type off
-    (AC-11). Organisation staff only hear about the valleys of their organisation (AC-08)."""
+    (AC-11). Organisation staff only hear about the valleys of their organisation (AC-08).
+    `roles` limits a notice to fewer roles than usual."""
     users = User.objects.filter(
-        is_active=True, role__in=RECIPIENT_ROLES[kind], **{CHOICE_FIELDS[kind]: True}
+        is_active=True, role__in=roles or RECIPIENT_ROLES[kind], **{CHOICE_FIELDS[kind]: True}
     )
     if valley_name is None:
         return users
@@ -48,10 +49,10 @@ def recipients_for(kind, valley_name=None):
 
 
 @transaction.atomic
-def notify(kind, title, body, link, valley_name=None):
+def notify(kind, title, body, link, valley_name=None, roles=None):
     """Create one notification per recipient and email those who want emails."""
     notices = []
-    for user in recipients_for(kind, valley_name):
+    for user in recipients_for(kind, valley_name, roles):
         notice = Notification.objects.create(
             recipient=user, kind=kind, title=title, body=body, link=link
         )
@@ -75,7 +76,35 @@ def _email(notice):
         Notification.objects.filter(pk=notice.pk).update(emailed=True)
 
 
-# ---------- Events (Sprint 1: raised by the make_test_notice command on sample data) ----------
+# ---------- Events ----------
+
+
+def lake_waits_for_review(lake, reason):
+    """LM-06: a new flag in the review queue. Only the roles that may review it are told; the
+    level has not changed, so organisation staff hear nothing yet."""
+    return notify(
+        Notification.Kind.LAKE,
+        f"{lake.code} {lake.name} waits for review",
+        f"{lake.valley.name} valley · {reason}",
+        f"/lakes/{lake.code}",
+        lake.valley.name,
+        roles=(Role.ADMIN, Role.OFFICER),
+    )
+
+
+def lake_level_changed(lake, why):
+    """LM-07 and LM-08: the level is different now."""
+    return notify(
+        Notification.Kind.LAKE,
+        f"{lake.code} {lake.name} is now at {lake.get_level_display()}",
+        f"{lake.valley.name} valley · {why}",
+        f"/lakes/{lake.code}",
+        lake.valley.name,
+    )
+
+
+# The next two are raised by the make_test_notice command. A silent node is raised by the
+# LoRa stories later.
 
 
 def lake_flagged(lake_code, level):

@@ -19,7 +19,7 @@ from django.db.models.functions import Length
 from django.utils import timezone
 
 from .models import Lake, LakeMeasurement, SatelliteImage
-from .source import get_source
+from .source import Water, get_source
 
 EQUAL_AREA_SRID = 6933  # world map projection that keeps areas true
 OPTICAL = SatelliteImage.Sensor.OPTICAL
@@ -92,12 +92,24 @@ def _add_lake(outline, image):
     )
 
 
+def _join(parts):
+    """The parts of one lake as one `Water`. The lake is only as certain as its worst part."""
+    agreements = [part.agreement_percent for part in parts if part.agreement_percent is not None]
+    uncertain = [polygon for part in parts for polygon in part.uncertain or ()]
+    return Water(
+        outline=MultiPolygon([part.outline for part in parts], srid=4326),
+        agreement_percent=min(agreements, default=None),
+        uncertain=MultiPolygon(uncertain, srid=4326) if uncertain else None,
+    )
+
+
 def _lakes_in(image):
-    """{lake: outline} for the water in the image that is large enough. Parts of one lake
+    """{lake: Water} for the water in the image that is large enough. Parts of one lake
     are joined; new lakes are added unless cloud touches them."""
     known = [(lake, shape, shape.extent) for lake, shape in _known_lakes(image.valley)]
     parts = {}
-    for outline in get_source().outlines(image):
+    for water in get_source().outlines(image):
+        outline = water.outline
         if area_ha(outline) < settings.LAKE_MIN_AREA_HA:
             continue
         lake = _owner(outline, known)
@@ -106,13 +118,20 @@ def _lakes_in(image):
                 continue
             lake = _add_lake(outline, image)
             known.append((lake, outline, outline.extent))
-        parts.setdefault(lake, []).append(outline)
-    return {lake: MultiPolygon(shapes, srid=4326) for lake, shapes in parts.items()}
+        parts.setdefault(lake, []).append(water)
+    return {lake: _join(found) for lake, found in parts.items()}
 
 
-def _save(lake, image, outline):
+def _save(lake, image, water):
     LakeMeasurement.objects.update_or_create(
-        lake=lake, image=image, defaults={"outline": outline, "area_ha": area_ha(outline)}
+        lake=lake,
+        image=image,
+        defaults={
+            "outline": water.outline,
+            "area_ha": area_ha(water.outline),
+            "agreement_percent": water.agreement_percent,
+            "uncertain": water.uncertain,
+        },
     )
 
 
@@ -123,11 +142,11 @@ def _near(image):
 
 def _map_optical(image):
     hidden = []
-    for lake, outline in _lakes_in(image).items():
-        if is_under_cloud(outline, image):
+    for lake, water in _lakes_in(image).items():
+        if is_under_cloud(water.outline, image):
             hidden.append(lake)
         else:
-            _save(lake, image, outline)
+            _save(lake, image, water)
     if hidden:
         _use_radar_for(hidden, image)
 
@@ -162,9 +181,9 @@ def _map_radar(image):
     )
     seen = Counter(LakeMeasurement.objects.filter(image__in=optical).values_list("lake", flat=True))
     optical_images = optical.count()
-    for lake, outline in _lakes_in(image).items():
+    for lake, water in _lakes_in(image).items():
         if optical_images == 0 or seen[lake.pk] < optical_images:
-            _save(lake, image, outline)
+            _save(lake, image, water)
 
 
 @transaction.atomic
