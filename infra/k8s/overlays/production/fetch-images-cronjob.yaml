@@ -1,0 +1,61 @@
+# Daily satellite job (LM-01): looks for new Sentinel-1 and Sentinel-2 images, downloads them
+# and maps the lakes. Failed downloads are saved and tried again on the next run; the system
+# status page of the dashboard shows them. Runs at 06:17 Pakistan time. When the servers were
+# off at that time, the job starts within minutes after they are switched on again (up to 20
+# hours later). Run it now:  sudo kubectl -n cryonix-production create job --from=cronjob/fetch-images fetch-now
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fetch-images
+  labels:
+    app.kubernetes.io/name: fetch-images
+    app.kubernetes.io/component: job
+  annotations:
+    # After the app (wave 2), like the backup job
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  schedule: "17 1 * * *" # 01:17 UTC = 06:17 PKT
+  timeZone: Etc/UTC
+  startingDeadlineSeconds: 72000
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: fetch-images
+            app.kubernetes.io/component: job
+        spec:
+          serviceAccountName: cryonix
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: fetch-images
+              image: cryonix-backend
+              command: ["python", "manage.py", "fetch_satellite_images"]
+              envFrom:
+                - configMapRef:
+                    name: cryonix-config
+                - secretRef:
+                    name: cryonix-secrets
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 512Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir: {}

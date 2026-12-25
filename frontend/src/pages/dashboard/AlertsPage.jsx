@@ -5,9 +5,10 @@ import { getAlerts } from '../../api/dashboard'
 import { useAuth } from '../../auth/useAuth'
 import Badge from '../../components/dashboard/Badge'
 import DataTable from '../../components/dashboard/DataTable'
+import LevelBadge from '../../components/dashboard/LevelBadge'
 import ValleyPage from '../../components/dashboard/ValleyPage'
 import { ACTIONS } from '../../dashboard/navigation'
-import { LEVEL_LABELS, LEVEL_TONES, whenText } from '../../dashboard/format'
+import { whenText } from '../../dashboard/format'
 import { useValleyData } from '../../dashboard/hooks'
 
 const FILTERS = [
@@ -30,7 +31,7 @@ const COLUMNS = [
   {
     key: 'level',
     label: 'Level',
-    render: (alert) => <Badge tone={LEVEL_TONES[alert.level]}>{LEVEL_LABELS[alert.level]}</Badge>,
+    render: (alert) => <LevelBadge level={alert.level} />,
   },
   {
     key: 'area',

@@ -6,15 +6,32 @@ function fileNameFrom(response, fallback) {
   return match ? match[1] : fallback
 }
 
-export function saveDownload(response, fallbackName) {
-  const url = URL.createObjectURL(response.data)
+function saveBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = fileNameFrom(response, fallbackName)
+  link.download = fileName
   document.body.append(link)
   link.click()
   link.remove()
   URL.revokeObjectURL(url)
+}
+
+export function saveDownload(response, fallbackName) {
+  saveBlob(response.data, fileNameFrom(response, fallbackName))
+}
+
+const csvCell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`
+
+/** Saves a table shown on the page as CSV. `columns` are [heading, (row) => value] pairs. */
+export function saveCsv(fileName, columns, rows) {
+  const lines = [
+    columns.map(([heading]) => csvCell(heading)),
+    ...rows.map((row) => columns.map(([, value]) => csvCell(value(row)))),
+  ]
+  // The mark at the start makes Excel read the file as UTF-8
+  const text = `\uFEFF${lines.map((line) => line.join(',')).join('\r\n')}`
+  saveBlob(new Blob([text], { type: 'text/csv;charset=utf-8' }), fileName)
 }
 
 /** A failed blob request carries its JSON error inside the blob; read it back. */

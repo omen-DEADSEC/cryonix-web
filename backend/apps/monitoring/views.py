@@ -1,5 +1,5 @@
 """Dashboard data for one valley (DR-01 overview and its detail pages) and the lake and node
-pages a notification opens (DR-04). Sample data in Sprint 1."""
+pages a notification opens (DR-04). Lakes come from apps/lakes, the rest is sample data."""
 
 from django.http import Http404
 from rest_framework.response import Response
@@ -11,7 +11,8 @@ from apps.accounts.permissions import (
     CanViewLakes,
     CanViewNetwork,
 )
-from apps.organisations.services import can_see_valley
+from apps.lakes.services import image_status, lake_details, lake_rows
+from apps.organisations.services import can_see_valley, visible_valleys
 from apps.system_settings.services import load_settings
 
 from . import services
@@ -57,10 +58,18 @@ class OverviewView(ValleyDataView):
 
 
 class LakeListView(ValleyDataView):
+    """LM-04: the lakes of one valley, or of every valley the user may see (`?valley=all`)."""
+
     permission_classes = [CanViewLakes]
 
+    def get(self, request):
+        if request.query_params.get("valley") != "all":
+            return super().get(request)
+        rows = lake_rows(valley__in=visible_valleys(request.user))
+        return Response({"valley": None, "results": rows, "is_sample": services.IS_SAMPLE})
+
     def rows(self, valley_name, settings):
-        return sorted(services.lakes(valley_name), key=lambda lake: lake["hazard_rank"])
+        return services.lakes(valley_name)
 
 
 class AlertListView(ValleyDataView):
@@ -92,13 +101,24 @@ class NodeListView(ValleyDataView):
 
 
 class LakeDetailView(APIView):
+    """LM-05: one lake with its area history, latest images with outlines, and notes."""
+
     permission_classes = [CanViewLakes]
 
     def get(self, request, code):
         lake = services.get_lake(code)
         if lake is None or not can_see_valley(request.user, lake["valley"]):
             raise Http404
-        return Response({**lake, "is_sample": services.IS_SAMPLE})
+        return Response({**lake, **lake_details(code)})
+
+
+class ImageStatusView(APIView):
+    """LM-01: satellite image downloads for the system status page."""
+
+    permission_classes = [CanViewNetwork]
+
+    def get(self, request):
+        return Response(image_status(visible_valleys(request.user)))
 
 
 class NodeDetailView(APIView):

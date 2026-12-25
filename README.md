@@ -116,6 +116,7 @@ pre-commit install
 | Rebuild after changing requirements | `docker compose up --build` |
 | Django migrations | `docker compose exec backend python manage.py makemigrations` then `... migrate` |
 | Django shell | `docker compose exec backend python manage.py shell` |
+| Fetch satellite images and map the lakes (runs daily on AWS) | `docker compose exec backend python manage.py fetch_satellite_images` |
 | Backend tests | `docker compose exec backend pytest` |
 | Model service tests | `docker compose exec model-service pytest` |
 | Python lint / format | `ruff check .` / `ruff format .` |

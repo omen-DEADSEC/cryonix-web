@@ -1,57 +1,14 @@
 import PropTypes from 'prop-types'
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { readApiError } from '../../api/client'
-import { getLake, getNode } from '../../api/dashboard'
+import { getNode } from '../../api/dashboard'
 import Alert from '../../components/Alert'
 import Badge from '../../components/dashboard/Badge'
 import PageHeader from '../../components/dashboard/PageHeader'
-import { LEVEL_TONES, whenText } from '../../dashboard/format'
+import { whenText } from '../../dashboard/format'
+import { useItem } from '../../dashboard/hooks'
 
 const title = (text) => text.charAt(0).toUpperCase() + text.slice(1)
-
-function LakeFacts({ lake }) {
-  return (
-    <dl className="facts">
-      <div>
-        <dt>Level</dt>
-        <dd>
-          <Badge tone={LEVEL_TONES[lake.level] ?? 'grey'}>{title(lake.level)}</Badge>
-        </dd>
-      </div>
-      <div>
-        <dt>Area</dt>
-        <dd>{lake.area_ha} ha</dd>
-      </div>
-      <div>
-        <dt>Against past maximum</dt>
-        <dd>
-          {lake.area_change_percent > 0 ? `+${lake.area_change_percent}` : lake.area_change_percent}
-          %
-        </dd>
-      </div>
-      <div>
-        <dt>Hazard rank in valley</dt>
-        <dd>{lake.hazard_rank}</dd>
-      </div>
-      <div>
-        <dt>Last satellite pass</dt>
-        <dd>{lake.last_pass}</dd>
-      </div>
-    </dl>
-  )
-}
-
-LakeFacts.propTypes = {
-  lake: PropTypes.shape({
-    level: PropTypes.string.isRequired,
-    area_ha: PropTypes.number.isRequired,
-    area_change_percent: PropTypes.number.isRequired,
-    hazard_rank: PropTypes.number.isRequired,
-    last_pass: PropTypes.string.isRequired,
-  }).isRequired,
-}
 
 function NodeFacts({ node }) {
   return (
@@ -99,44 +56,25 @@ NodeFacts.propTypes = {
   }).isRequired,
 }
 
-const KINDS = {
-  lake: { load: getLake, Facts: LakeFacts, prop: 'lake', what: 'Lake' },
-  node: { load: getNode, Facts: NodeFacts, prop: 'node', what: 'Network node' },
-}
-
-function ItemDetail({ kind, code }) {
-  const [item, setItem] = useState(null)
-  const [error, setError] = useState(null)
-  const { load, Facts, prop, what } = KINDS[kind]
-
-  useEffect(() => {
-    load(code)
-      .then(setItem)
-      .catch((failure) =>
-        setError(
-          failure.response?.status === 404
-            ? `${what} ${code} was not found.`
-            : readApiError(failure).message,
-        ),
-      )
-  }, [code, load, what])
+function NodeDetail({ code }) {
+  const { item: node, error } = useItem(getNode, code, 'Network node')
 
   return (
     <>
       <PageHeader
-        title={item ? `${item.code} · ${item.name}` : `${what} ${code}`}
-        subtitle={item ? `${item.valley} valley` : undefined}
+        title={node ? `${node.code} · ${node.name}` : `Network node ${code}`}
+        subtitle={node ? `${node.valley} valley` : undefined}
       />
       <Alert kind="error">{error}</Alert>
-      {item && (
+      {node && (
         <section className="card">
-          {item.is_sample && (
+          {node.is_sample && (
             <p className="sample-note">
-              <Badge tone="blue">Sample data</Badge> Sprint 1 shows an invented {what.toLowerCase()}{' '}
-              for testing notifications.
+              <Badge tone="blue">Sample data</Badge> An invented network node for testing
+              notifications.
             </p>
           )}
-          <Facts {...{ [prop]: item }} />
+          <NodeFacts node={node} />
           <Link to="/profile" className="back-link">
             Back to notifications
           </Link>
@@ -146,18 +84,11 @@ function ItemDetail({ kind, code }) {
   )
 }
 
-ItemDetail.propTypes = {
-  kind: PropTypes.oneOf(['lake', 'node']).isRequired,
-  code: PropTypes.string.isRequired,
-}
+NodeDetail.propTypes = { code: PropTypes.string.isRequired }
 
-// The page a notification opens (DR-04). The full lake and node pages come in later sprints.
-// The key starts a fresh page for each item, so nothing of the previous one is shown.
-export default function ItemDetailPage({ kind }) {
+// The page a node notification opens (DR-04); lakes have their own page (LakePage). The full
+// node page comes in a later sprint. The key starts a fresh page for each node.
+export default function ItemDetailPage() {
   const { code } = useParams()
-  return <ItemDetail key={`${kind}-${code}`} kind={kind} code={code} />
-}
-
-ItemDetailPage.propTypes = {
-  kind: PropTypes.oneOf(['lake', 'node']).isRequired,
+  return <NodeDetail key={code} code={code} />
 }

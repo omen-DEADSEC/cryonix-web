@@ -53,13 +53,38 @@ export function useDialogForm(initial, send, onDone) {
 }
 
 /**
+ * One lake or node by its code: `load(code)` again when the code changes. `what` names it in
+ * the "not found" message.
+ */
+export function useItem(load, code, what) {
+  const [item, setItem] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    load(code)
+      .then(setItem)
+      .catch((failure) =>
+        setError(
+          failure.response?.status === 404
+            ? `${what} ${code} was not found.`
+            : readApiError(failure).message,
+        ),
+      )
+  }, [code, load, what])
+
+  return { item, error }
+}
+
+/**
  * Loads `fetcher(valleyId)` for the valley chosen in the top bar, again when it changes.
+ * With `everyValley` it loads `fetcher('all')`: every valley the user may see.
  * Returns the answer's `results` (null while loading) and an error message.
  */
-export function useValleyData(fetcher) {
+export function useValleyData(fetcher, everyValley = false) {
   const { valley } = useValley()
   const [state, setState] = useState({ key: null, results: null, error: null })
-  const valleyId = valley?.id ?? null
+  const chosen = everyValley ? 'all' : valley?.id
+  const valleyId = valley ? chosen : null
 
   useEffect(() => {
     if (valleyId == null) return undefined

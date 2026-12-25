@@ -49,6 +49,7 @@ LOCAL_APPS = [
     # Dashboard stories DR-03 to DR-06
     "apps.audit",
     "apps.system_settings",
+    "apps.lakes",
     "apps.monitoring",
     "apps.notifications",
     "apps.reports",
@@ -219,6 +220,16 @@ CELERY_TIMEZONE = TIME_ZONE
 
 # ---------- Other services ----------
 MODEL_SERVICE_URL = env("MODEL_SERVICE_URL", default="http://localhost:8001")
+
+# ---------- Satellite images and lakes (LM-01 to LM-03) ----------
+# Module that delivers images and lake outlines (see apps/lakes/source.py). Sample data until
+# the model is trained.
+LAKE_DATA_SOURCE = "apps.lakes.sample_source"
+LAKE_MIN_AREA_HA = 1  # 0.01 km2; smaller water bodies are left out
+LAKE_CLOUD_LIMIT = 0.2  # a lake with this share under cloud counts as hidden
+LAKE_RADAR_WINDOW_DAYS = 3  # a radar image this close in time stands in for a cloudy one
+IMAGE_SEARCH_OVERLAP_DAYS = 7  # look back, because some images are published late
+IMAGE_MAX_ATTEMPTS = 5  # then a download is given up and shown as failed
 
 # ---------- Logging: everything to stdout, so Docker and Kubernetes collect it ----------
 LOGGING = {

@@ -1,7 +1,7 @@
-"""TEMPORARY sample data for Sprint 1.
+"""TEMPORARY sample data.
 
-Lakes, network nodes, alerts, exposure and evacuation plans do not exist yet: they come with
-the Lake Monitoring, LoRa, Alert, Exposure and Evacuation epics. Until then the dashboard
+Network nodes, alerts, exposure and evacuation plans do not exist yet: they come with the
+LoRa, Alert, Exposure and Evacuation epics (lakes: see apps/lakes). Until then the dashboard
 stories (DR-03 reports, DR-04 notifications) read these fixed, clearly invented values.
 
 Map positions (lat, lng) are rough points in the right valley, for the overview map (DR-01);
@@ -23,74 +23,6 @@ def _at(day, hour=0, minute=0):
 
 # Lake levels, lowest to highest (the Settings page sets when a lake moves up).
 LEVELS = ("baseline", "advisory", "watch", "warning")
-
-LAKES = [
-    {
-        "code": "L-001",
-        "dam_type": "Moraine-dammed",
-        "lat": 36.735,
-        "lng": 73.582,
-        "name": "Badswat upper lake",
-        "valley": "Ghizer",
-        "level": "watch",
-        "area_ha": 18.4,
-        "past_max_ha": 16.7,
-        "hazard_rank": 1,
-        "last_pass": date(2026, 12, 12),
-    },
-    {
-        "code": "L-002",
-        "dam_type": "Moraine-dammed",
-        "lat": 36.752,
-        "lng": 73.705,
-        "name": "Immit moraine lake",
-        "valley": "Ghizer",
-        "level": "advisory",
-        "area_ha": 9.1,
-        "past_max_ha": 8.7,
-        "hazard_rank": 2,
-        "last_pass": date(2026, 12, 12),
-    },
-    {
-        "code": "L-003",
-        "dam_type": "Ice-contact",
-        "lat": 36.262,
-        "lng": 73.338,
-        "name": "Tildas glacier pond",
-        "valley": "Ghizer",
-        "level": "baseline",
-        "area_ha": 4.2,
-        "past_max_ha": 4.6,
-        "hazard_rank": 3,
-        "last_pass": date(2026, 12, 7),
-    },
-    {
-        "code": "L-004",
-        "dam_type": "Moraine-dammed",
-        "lat": 36.035,
-        "lng": 71.905,
-        "name": "Golen Gol upper lake",
-        "valley": "Chitral",
-        "level": "warning",
-        "area_ha": 12.9,
-        "past_max_ha": 10.5,
-        "hazard_rank": 1,
-        "last_pass": date(2026, 12, 13),
-    },
-    {
-        "code": "L-005",
-        "dam_type": "Bedrock-dammed",
-        "lat": 36.312,
-        "lng": 72.262,
-        "name": "Booni side lake",
-        "valley": "Chitral",
-        "level": "baseline",
-        "area_ha": 3.3,
-        "past_max_ha": 3.5,
-        "hazard_rank": 2,
-        "last_pass": date(2026, 12, 8),
-    },
-]
 
 # `reported_minutes_ago`: how long before "now" the node last reported (services turns it
 # into a time), so that the overview shows online and silent nodes on any day.

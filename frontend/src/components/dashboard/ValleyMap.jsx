@@ -3,6 +3,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import PropTypes from 'prop-types'
 import { useEffect, useRef, useState } from 'react'
 
+import { LEVEL_LABELS } from '../../dashboard/format'
 import { createSentinelMap, maplibregl } from '../../utils/mapImagery'
 
 const IMAGERY_YEAR = '2024' // latest Sentinel-2 cloudless year
@@ -19,7 +20,8 @@ function markerElement(layer, point, onOpen) {
   const element = document.createElement('button')
   element.type = 'button'
   element.className = `valley-marker ${markerClass(layer, point)}`
-  const name = point.code ? `${point.code} · ${point.name}` : point.name
+  const named = point.code ? `${point.code} · ${point.name}` : point.name
+  const name = layer === 'lakes' ? `${named}, ${LEVEL_LABELS[point.level]}` : named
   element.setAttribute('aria-label', `${LAYER_LABELS[layer]} ${name}`)
   element.title = name
   if (layer === 'lakes') {
