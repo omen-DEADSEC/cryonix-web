@@ -54,6 +54,11 @@ spec:
                 name: cryonix-config
             - secretRef:
                 name: cryonix-secrets
+            # EMAIL_URL and DEFAULT_FROM_EMAIL of the mail server. Made by hand, never in Git
+            # (README, "Email on AWS"). Without it emails only appear in the pod's log.
+            - secretRef:
+                name: cryonix-email
+                optional: true
           # Probes send Host: localhost, which is always in DJANGO_ALLOWED_HOSTS
           readinessProbe:
             httpGet:

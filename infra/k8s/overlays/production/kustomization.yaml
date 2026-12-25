@@ -11,6 +11,7 @@ resources:
   - pdb.yaml
   - smoke-test-job.yaml
   - backup-cronjob.yaml
+  - fetch-images-cronjob.yaml
 
 labels:
   - pairs:
@@ -47,12 +48,12 @@ patches:
         path: /spec/template/spec/nodeSelector
         value:
           cryonix.io/role: master
-  # The backup job may read the database
+  # The backup job and the daily satellite job may use the database
   - target: { kind: NetworkPolicy, name: postgis-access }
     patch: |-
       - op: replace
         path: /spec/ingress/0/from/0/podSelector/matchExpressions/0/values
-        value: [backend, migrate, postgis-backup]
+        value: [backend, migrate, postgis-backup, fetch-images]
   # Always at least two copies of the parts users touch, so one can restart without downtime
   - target: { kind: HorizontalPodAutoscaler, name: backend }
     patch: |-

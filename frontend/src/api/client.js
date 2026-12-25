@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-import { readToken } from '../auth/tokenStorage'
+import { clearToken, readToken } from '../auth/tokenStorage'
 
 // One axios instance for all calls to the Django backend.
 // In development Vite forwards /api to http://localhost:8000 (see vite.config.js).
@@ -16,6 +16,18 @@ api.interceptors.request.use((config) => {
   const token = readToken()
   if (token) config.headers.Authorization = `Token ${token}`
   return config
+})
+
+/** Sent to the window when the server no longer accepts the sign-in (see AuthProvider). */
+export const SIGNED_OUT_EVENT = 'cryonix-signed-out'
+
+// The sign-in ended: after 30 days, a password change on another device, or a changed role.
+api.interceptors.response.use(undefined, (error) => {
+  if (error.response?.status === 401 && error.config?.headers?.Authorization) {
+    clearToken()
+    window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
+  }
+  return Promise.reject(error)
 })
 
 /**

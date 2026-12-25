@@ -18,12 +18,10 @@ const ICONS = {
       <path d="M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14" />
     </svg>
   ),
-  people: (
+  app: (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="9" cy="7" r="3" />
-      <path d="M3 21v-1a6 6 0 0 1 12 0v1" />
-      <circle cx="17" cy="9" r="2.5" />
-      <path d="M15.5 14.2A5 5 0 0 1 21 19v2" />
+      <path d="M9 4 3 6.5v14L9 18l6 2.5 6-2.5V4l-6 2.5L9 4z" />
+      <path d="M9 4v14M15 6.5v14" />
     </svg>
   ),
 }
