@@ -60,6 +60,7 @@ export const NAV_SECTIONS = [
         path: '/review-queue',
         icon: CheckSquareIcon,
         needs: ACTIONS.reviewLakes,
+        ready: true,
       },
     ],
   },

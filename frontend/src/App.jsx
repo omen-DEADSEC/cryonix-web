@@ -18,6 +18,7 @@ import OrganisationsPage from './pages/dashboard/OrganisationsPage'
 import OverviewPage from './pages/dashboard/OverviewPage'
 import ProfilePage from './pages/dashboard/ProfilePage'
 import ReportsPage from './pages/dashboard/ReportsPage'
+import ReviewQueuePage from './pages/dashboard/ReviewQueuePage'
 import RolesPage from './pages/dashboard/RolesPage'
 import SettingsPage from './pages/dashboard/SettingsPage'
 import SheltersPage from './pages/dashboard/SheltersPage'
@@ -74,6 +75,7 @@ export default function App() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/lakes" element={allowed(ACTIONS.viewLakes, <LakesPage />)} />
         <Route path="/lakes/:code" element={allowed(ACTIONS.viewLakes, <LakePage />)} />
+        <Route path="/review-queue" element={allowed(ACTIONS.reviewLakes, <ReviewQueuePage />)} />
         <Route path="/alerts" element={allowed(ACTIONS.viewLakes, <AlertsPage />)} />
         <Route path="/exposure" element={allowed(ACTIONS.viewExposure, <ExposurePage />)} />
         <Route path="/shelters" element={allowed(ACTIONS.manageShelters, <SheltersPage />)} />

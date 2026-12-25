@@ -1,8 +1,10 @@
-# Satellite job (LM-01): looks for new Sentinel-1 and Sentinel-2 images, downloads them and maps
-# the lakes. It starts every hour but works only when the time in the dashboard has passed
-# (Settings, "Satellite check every (hours)", 24 by default). So a changed setting is used at
-# once, and after a night with the servers off the check runs within an hour. Failed downloads
-# are saved and tried again on the next run; the system status page shows them. Run it now:
+# Daily job: looks for new Sentinel-1 and Sentinel-2 images, downloads them and maps the lakes
+# (LM-01), puts changed lakes in the review queue (LM-06), and reads the weather forecast for the
+# flagged lakes from api.open-meteo.com (LM-08). It starts every hour but works only when it is
+# due: images after the time in the dashboard (Settings, "Satellite check every (hours)", 24 by
+# default), weather once a day. So a changed setting is used at once, and after a night with the
+# servers off the check runs within an hour. Failed downloads and forecasts are tried again on
+# the next run; the system status page and the lake pages show them. Run it now:
 #   sudo kubectl -n cryonix-production exec deploy/backend -- python manage.py fetch_satellite_images
 apiVersion: batch/v1
 kind: CronJob
