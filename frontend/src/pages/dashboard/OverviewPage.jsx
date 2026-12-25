@@ -3,12 +3,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getOverview } from '../../api/dashboard'
-import Badge from '../../components/dashboard/Badge'
+import LevelBadge from '../../components/dashboard/LevelBadge'
+import LevelLegend from '../../components/dashboard/LevelLegend'
 import MapPanel from '../../components/dashboard/MapPanel'
 import StatCard from '../../components/dashboard/StatCard'
 import ValleyPage from '../../components/dashboard/ValleyPage'
 import { LakeIcon, PeopleIcon, ShelterIcon, SignalIcon, TriangleIcon } from '../../components/icons'
-import { formatNumber, LEVEL_LABELS, LEVEL_TONES, whenText } from '../../dashboard/format'
+import { formatNumber, LEVEL_LABELS, whenText } from '../../dashboard/format'
 import { useValleyData } from '../../dashboard/hooks'
 
 const LAYERS = [
@@ -93,7 +94,7 @@ function NeedsAttention({ rows }) {
               </span>
               <span className="muted">{lake.reason}</span>
             </Link>
-            <Badge tone={LEVEL_TONES[lake.level]}>{LEVEL_LABELS[lake.level]}</Badge>
+            <LevelBadge level={lake.level} />
           </li>
         ))}
       </ul>
@@ -209,20 +210,7 @@ export default function OverviewPage() {
                   ))}
                 </div>
               </div>
-              <MapPanel
-                points={overview.map}
-                layers={layers}
-                legend={
-                  <ul className="map-legend" aria-label="Lake levels">
-                    {['baseline', 'advisory', 'watch', 'warning'].map((level) => (
-                      <li key={level}>
-                        <span className={`map-legend__dot valley-marker--${level}`} />
-                        {LEVEL_LABELS[level]}
-                      </li>
-                    ))}
-                  </ul>
-                }
-              />
+              <MapPanel points={overview.map} layers={layers} legend={<LevelLegend />} />
             </section>
             <div className="overview-side">
               <NeedsAttention rows={overview.needs_attention} />

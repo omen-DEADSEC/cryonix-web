@@ -1,3 +1,4 @@
+import { replaceToken } from '../auth/tokenStorage'
 import api from './client'
 
 const data = (response) => response.data
@@ -36,6 +37,9 @@ export const getExposure = forValley('/monitoring/exposure/')
 export const getShelters = forValley('/monitoring/shelters/')
 export const getNodes = forValley('/monitoring/nodes/')
 
+// LM-01: satellite image downloads, for the system status page
+export const getImageStatus = () => api.get('/monitoring/images/').then(data)
+
 // AC-11: name, phone and notification choices (same endpoint as the preferences) and password
 export const saveProfile = savePreferences
 export const changePassword = (currentPassword, newPassword) =>
@@ -45,3 +49,8 @@ export const changePassword = (currentPassword, newPassword) =>
       new_password: newPassword,
     })
     .then(data)
+    .then((answer) => {
+      // Every other device is signed out; this one goes on with the new token
+      replaceToken(answer.token)
+      return answer
+    })

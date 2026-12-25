@@ -1,11 +1,15 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
+from apps.audit.admin_log import AuditedAdminMixin
+from apps.audit.models import AuditEntry
+
 from .models import AccountRequest, PhoneVerification, User
 
 
 @admin.register(User)
-class UserAdmin(BaseUserAdmin):
+class UserAdmin(AuditedAdminMixin, BaseUserAdmin):
+    audit_category = AuditEntry.Category.USERS
     ordering = ["email"]
     list_display = ["email", "phone", "full_name", "role", "is_active", "locked_until"]
     list_filter = ["role", "is_active", "is_staff"]
@@ -35,7 +39,8 @@ class UserAdmin(BaseUserAdmin):
 
 
 @admin.register(AccountRequest)
-class AccountRequestAdmin(admin.ModelAdmin):
+class AccountRequestAdmin(AuditedAdminMixin, admin.ModelAdmin):
+    audit_category = AuditEntry.Category.USERS
     list_display = ["full_name", "email", "organisation", "status", "created_at"]
     list_filter = ["status"]
     search_fields = ["full_name", "email", "organisation"]

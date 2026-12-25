@@ -279,3 +279,60 @@ def test_invite_checks_the_email(client_for, admin_user, officer, email, message
 
     assert response.status_code == 400
     assert message in response.json()["email"][0]
+
+
+def test_a_long_reason_is_kept_in_full(client_for, admin_user, waiting):
+    reason = "Not known at this office. " * 18
+
+    assert reject(client_for(admin_user), waiting, reason).status_code == 200
+
+    waiting.refresh_from_db()
+    assert waiting.rejection_reason == reason.strip()
+    entry = AuditEntry.objects.get(action="Rejected account request")
+    assert len(entry.target) == 200
+    assert entry.details["reason"] == reason.strip()
+
+
+# ---------- an invited person who missed the 24 hours ----------
+
+
+def invite_again(client, user):
+    return client.post(reverse("users:invite-again", args=[user.pk]))
+
+
+def test_invitation_is_sent_again_and_the_old_link_stops(
+    client_for, admin_user, waiting, mailoutbox, django_capture_on_commit_callbacks
+):
+    client = client_for(admin_user)
+    with django_capture_on_commit_callbacks(execute=True):
+        approve(client, waiting, role="officer")
+    user = User.objects.get(email="sana@gbdma.gov.pk")
+
+    assert invite_again(client, user).status_code == 200
+
+    old, new = (setup_link(mail) for mail in mailoutbox)
+    password = {"new_password": NEW_PASSWORD}
+    assert client.post(SETUP_URL, {"token": old, **password}).status_code == 400
+    assert client.post(SETUP_URL, {"token": new, **password}).status_code == 200
+    assert AuditEntry.objects.filter(action="Sent invitation again").count() == 1
+
+
+def test_no_new_invitation_for_someone_with_a_password(client_for, admin_user, officer):
+    response = invite_again(client_for(admin_user), officer)
+
+    assert response.status_code == 400
+    assert "already set up" in response.json()["detail"][0]
+
+
+def test_the_administrator_is_told_when_the_email_fails(client_for, admin_user, monkeypatch):
+    invited = User.objects.create_user(email="new@akah.org", full_name="New", role="officer")
+    monkeypatch.setattr("apps.accounts.administration.deliver", lambda **kwargs: False)
+
+    response = invite_again(client_for(admin_user), invited)
+
+    assert response.status_code == 400
+    assert "could not be sent" in response.json()["detail"][0]
+
+
+def test_only_administrators_send_invitations_again(client_for, officer):
+    assert invite_again(client_for(officer), officer).status_code == 403

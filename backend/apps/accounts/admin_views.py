@@ -89,6 +89,20 @@ class InviteView(APIView):
         return Response(UserRowSerializer(user).data, status=status.HTTP_201_CREATED)
 
 
+class InviteAgainView(APIView):
+    """AC-06: a new set-up link for an invited user whose link has ended."""
+
+    permission_classes = [CanManageUsers]
+
+    def post(self, request, pk):
+        user = get_object_or_404(User, pk=pk, role__in=STAFF_ROLES)
+        try:
+            administration.invite_again(request.user, user)
+        except administration.AdministrationError as error:
+            return _refused(error)
+        return Response(UserRowSerializer(user).data)
+
+
 class RequestListView(ListAPIView):
     """AC-06: waiting requests with name and organisation (?status=approved|rejected for others)."""
 

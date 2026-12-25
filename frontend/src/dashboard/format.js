@@ -25,6 +25,10 @@ export function whenText(isoDate) {
   return `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`
 }
 
+/** "21 Dec" */
+export const dayText = (isoDate) =>
+  new Date(isoDate).toLocaleDateString([], { day: 'numeric', month: 'short' })
+
 /** Roles an administrator gives to dashboard accounts (backend Role, without community). */
 export const STAFF_ROLE_OPTIONS = [
   { value: 'admin', label: 'System administrator' },
@@ -49,6 +53,18 @@ export const LEVEL_LABELS = {
   watch: 'Watch',
   warning: 'Warning',
   all_clear: 'All clear',
+}
+
+/** Levels of a lake, lowest first (the order used for sorting and in legends). */
+export const LAKE_LEVELS = ['baseline', 'advisory', 'watch', 'warning']
+
+/** Lake area in km², as in Figma W04: 41.2 ha → "0.412" */
+export const areaKm2 = (hectares) => (hectares / 100).toFixed(3)
+
+/** 10.2 → "+10.2%", -1.4 → "−1.4%" */
+export function signedPercent(value) {
+  const sign = value < 0 ? '−' : '+'
+  return `${value === 0 ? '' : sign}${Math.abs(value)}%`
 }
 
 /** Shelter status (W12) and node state (W17). */

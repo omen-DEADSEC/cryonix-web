@@ -37,6 +37,11 @@
   color: var(--color-text-secondary);
 }
 
+.table .link-button {
+  display: block;
+  text-align: left;
+}
+
 .link-button {
   padding: 0;
   font: inherit;
@@ -1282,6 +1287,31 @@ a.button:hover {
   border-radius: 4px;
 }
 
+.valley-marker__facts {
+  display: block;
+  font-weight: 400;
+}
+
+.valley-marker--label-left {
+  flex-direction: row-reverse;
+}
+
+.valley-marker--label-left .valley-marker__label {
+  margin-right: 16px;
+  margin-left: 0;
+}
+
+/* Crowded: only the ID, until the pointer or the keyboard is on the marker */
+.valley-marker--label-short:not(:hover, :focus-visible) .valley-marker__facts {
+  display: none;
+}
+
+/* The full label of the marker under the pointer comes to the front */
+.valley-marker:hover,
+.valley-marker:focus-visible {
+  z-index: 1;
+}
+
 .valley-marker--baseline {
   background: #94a3b8;
 }
@@ -1397,4 +1427,180 @@ a.button:hover {
 
 .section-gap-bottom {
   margin-bottom: var(--space-5);
+}
+
+/* ---------- Lakes: list, lake page and image status (LM-01 – LM-05, Figma W04, W05) ---------- */
+.badge svg {
+  flex: none;
+  margin-right: 6px;
+}
+
+.filters--start {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 240px));
+  margin-bottom: var(--space-4);
+}
+
+.table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.table__sort:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.table__sort-idle {
+  opacity: 0.5;
+}
+
+.fact-rows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.fact-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.fact-rows dt {
+  color: var(--color-text-secondary);
+}
+
+.fact-rows dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-4);
+}
+
+.compare__side {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.compare .outline-map {
+  height: 300px;
+}
+
+.chart {
+  position: relative;
+  min-height: 260px;
+}
+
+.chart svg {
+  display: block;
+}
+
+.chart__grid {
+  stroke: var(--color-border-default);
+}
+
+.chart__label {
+  font-size: var(--text-12);
+  fill: var(--color-text-secondary);
+}
+
+.chart__area {
+  fill: var(--color-brand-primary);
+  opacity: 0.18;
+}
+
+.chart__line {
+  fill: none;
+  stroke: var(--color-brand-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.chart__maximum {
+  stroke: #ef4444;
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+}
+
+.chart__cross {
+  stroke: var(--color-text-secondary);
+}
+
+.chart__dot {
+  fill: var(--color-brand-primary);
+  stroke: var(--color-bg-surface);
+  stroke-width: 2;
+}
+
+.chart__tooltip {
+  position: absolute;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-12);
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+  transform: translate(12px, -50%);
+}
+
+.chart__tooltip--left {
+  transform: translate(calc(-100% - 12px), -50%);
+}
+
+.chart__key {
+  width: 16px;
+  height: 0;
+  border-top: 3px solid var(--color-brand-primary);
+}
+
+.chart__key--maximum {
+  border-top: 3px dashed #ef4444;
+}
+
+.chart-data summary {
+  width: fit-content;
+  color: var(--color-brand-primary-text);
+  cursor: pointer;
+}
+
+.chart-data .table-card {
+  margin-top: var(--space-3);
+}
+
+.status-images {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.status-images .table td:nth-child(-n + 4) {
+  white-space: nowrap;
+}
+
+.lake-page {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+
+.lake-page > .overview-grid {
+  width: 100%;
 }

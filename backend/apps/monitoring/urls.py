@@ -8,6 +8,7 @@ urlpatterns = [
     path("overview/", views.OverviewView.as_view(), name="overview"),
     path("lakes/", views.LakeListView.as_view(), name="lakes"),
     path("lakes/<str:code>/", views.LakeDetailView.as_view(), name="lake"),
+    path("images/", views.ImageStatusView.as_view(), name="images"),
     path("alerts/", views.AlertListView.as_view(), name="alerts"),
     path("exposure/", views.ExposureView.as_view(), name="exposure"),
     path("shelters/", views.ShelterListView.as_view(), name="shelters"),

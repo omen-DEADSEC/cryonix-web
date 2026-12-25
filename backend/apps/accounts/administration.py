@@ -10,13 +10,13 @@ import hashlib
 
 from django.conf import settings
 from django.core import signing
-from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
 from apps.audit.models import AuditEntry
 from apps.audit.services import record
+from apps.core.mail import deliver
 
 from .models import AccountRequest, Role, User
 
@@ -66,7 +66,7 @@ def user_for_setup_token(token):
 
 def _send_setup_email(user):
     link = f"{settings.FRONTEND_URL.rstrip('/')}/set-up-account/{setup_token(user)}"
-    send_mail(
+    return deliver(
         subject="Cryonix: your account is ready",
         message=(
             f"Hello {user.get_short_name() or ''},\n\n"
@@ -74,8 +74,7 @@ def _send_setup_email(user):
             f"Open this link within {settings.ACCOUNT_SETUP_HOURS} hours to choose your "
             f"password:\n\n{link}\n\nThe link works once. Then sign in with {user.email}."
         ),
-        from_email=None,
-        recipient_list=[user.email],
+        recipients=[user.email],
     )
 
 
@@ -114,6 +113,22 @@ def invite(by, email, full_name, role, organisation):
     return user
 
 
+@transaction.atomic
+def _new_setup_link(by, user):
+    user.set_unusable_password()  # the earlier link stops working
+    user.save(update_fields=["password"])
+    record(by, USERS, "Sent invitation again", user.full_name or user.email, {"user": user.pk})
+
+
+def invite_again(by, user):
+    """A new set-up email for someone who did not use the first link in time."""
+    if account_status(user) != "invited":
+        raise AdministrationError("This person has already set up the account, or it is off.")
+    _new_setup_link(by, user)
+    if not _send_setup_email(user):
+        raise AdministrationError("The email could not be sent. Please try again later.")
+
+
 def _decide(account_request, by, status):
     if account_request.status != AccountRequest.Status.WAITING:
         raise AdministrationError("This request was already decided.")
@@ -150,7 +165,7 @@ def reject(account_request, by, reason):
         USERS,
         "Rejected account request",
         f"{account_request.full_name} · {reason}",
-        {"request": account_request.pk},
+        {"request": account_request.pk, "reason": reason},
     )
 
 

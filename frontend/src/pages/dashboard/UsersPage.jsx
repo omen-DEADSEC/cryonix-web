@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { getOrganisations, getUsers } from '../../api/admin'
+import { getOrganisations, getUsers, inviteAgain } from '../../api/admin'
 import { readApiError } from '../../api/client'
 import { useAuth } from '../../auth/useAuth'
 import Alert from '../../components/Alert'
@@ -57,6 +57,14 @@ export default function UsersPage() {
     setDialog(null)
     setNotice(text)
     load()
+  }
+
+  // AC-06: the set-up link ends after 24 hours; this emails a new one
+  const sendAgain = (user) => {
+    setNotice(null)
+    inviteAgain(user.id)
+      .then(() => saved(`A new invitation was sent to ${user.email}.`))
+      .catch((failure) => setError(readApiError(failure).message))
   }
 
   return (
@@ -134,6 +142,11 @@ export default function UsersPage() {
                       <Badge tone="grey">{STATUS_LABELS.off}</Badge>
                     ) : (
                       STATUS_LABELS[row.status]
+                    )}
+                    {row.status === 'invited' && (
+                      <button type="button" className="link-button" onClick={() => sendAgain(row)}>
+                        Send invitation again
+                      </button>
                     )}
                   </td>
                   <td className="table__action">

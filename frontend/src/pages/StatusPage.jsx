@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import PropTypes from 'prop-types'
 
 import api from '../api/client'
+import { useAuth } from '../auth/useAuth'
+import SatelliteImageStatus from '../components/SatelliteImageStatus'
+import { ACTIONS } from '../dashboard/navigation'
 
 // Shows whether Django, PostGIS and the model service are connected (moved here from the old
 // start page). Only the Django API is called; Django checks the model service itself.
@@ -18,6 +21,7 @@ function StatusRow({ name, state, detail }) {
 }
 
 export default function StatusPage() {
+  const { user } = useAuth()
   const [health, setHealth] = useState(null)
   const [error, setError] = useState(null)
 
@@ -51,6 +55,12 @@ export default function StatusPage() {
           <StatusRow key={row.name} {...row} />
         ))}
       </ul>
+      <h2 className="card__title">Satellite images</h2>
+      {user?.permissions?.includes(ACTIONS.viewNetwork) ? (
+        <SatelliteImageStatus />
+      ) : (
+        <p className="muted">Sign in with a staff account to see the image downloads.</p>
+      )}
     </main>
   )
 }
