@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import CanViewAuditLog
+from apps.core.spreadsheets import safe_cell
 
 from .models import AuditEntry
 from .serializers import AuditEntrySerializer
@@ -82,11 +83,11 @@ class AuditLogExportView(APIView):
             writer.writerow(
                 [
                     timezone.localtime(entry.created_at).strftime("%Y-%m-%d %H:%M"),
-                    entry.actor_name,
+                    safe_cell(entry.actor_name),
                     entry.actor_role,
                     entry.category,
-                    entry.action,
-                    entry.target,
+                    safe_cell(entry.action),
+                    safe_cell(entry.target),
                     "yes" if entry.is_sample else "",
                 ]
             )

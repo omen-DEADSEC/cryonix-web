@@ -1,12 +1,15 @@
 """Read access to lakes, nodes, alerts, exposure and evacuation plans.
 
-Sprint 1: everything comes from `sample_data` (invented values). Later sprints replace the
-bodies of these functions with queries on the real models; callers stay the same.
+Lakes come from the database since Sprint 2 (apps/lakes). The rest still comes from
+`sample_data` (invented values); later sprints replace the bodies of these functions with
+queries on the real models, and callers stay the same.
 """
 
 from datetime import timedelta
 
 from django.utils import timezone
+
+from apps.lakes.services import lake_rows
 
 from . import sample_data
 
@@ -20,18 +23,11 @@ def _in_valley(rows, valley_name):
 
 
 def lakes(valley_name):
-    rows = _in_valley(sample_data.LAKES, valley_name)
-    return [
-        {**lake, "area_change_percent": round((lake["area_ha"] / lake["past_max_ha"] - 1) * 100, 1)}
-        for lake in rows
-    ]
+    return lake_rows(valley__name=valley_name)
 
 
 def get_lake(code):
-    lake = next((item for item in sample_data.LAKES if item["code"] == code), None)
-    if lake is None:
-        return None
-    return next(item for item in lakes(lake["valley"]) if item["code"] == code)
+    return next(iter(lake_rows(code=code)), None)
 
 
 def _with_report_time(node, now=None):

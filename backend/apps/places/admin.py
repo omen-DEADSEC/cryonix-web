@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from apps.audit.admin_log import AuditedAdminMixin
+
 from .models import Valley, Village
 
 
@@ -10,7 +12,7 @@ class VillageInline(admin.TabularInline):
 
 
 @admin.register(Valley)
-class ValleyAdmin(admin.ModelAdmin):
+class ValleyAdmin(AuditedAdminMixin, admin.ModelAdmin):
     list_display = ["name", "district", "is_pilot"]
     list_filter = ["is_pilot", "district"]
     search_fields = ["name", "district"]
@@ -18,7 +20,7 @@ class ValleyAdmin(admin.ModelAdmin):
 
 
 @admin.register(Village)
-class VillageAdmin(admin.ModelAdmin):
+class VillageAdmin(AuditedAdminMixin, admin.ModelAdmin):
     list_display = ["name", "valley"]
     list_filter = ["valley"]
     search_fields = ["name"]

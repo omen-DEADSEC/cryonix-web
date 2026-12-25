@@ -5,11 +5,11 @@ have an email address and have not switched notification emails off.
 """
 
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q
 
 from apps.accounts.models import Role, User
+from apps.core.mail import deliver
 from apps.monitoring import services as monitoring
 from apps.system_settings.services import load_settings
 
@@ -63,16 +63,16 @@ def notify(kind, title, body, link, valley_name=None):
 
 def _email(notice):
     url = f"{settings.FRONTEND_URL}{notice.link}"
-    send_mail(
+    sent = deliver(
         subject=f"Cryonix: {notice.title}",
         message=(
             f"{notice.title}\n{notice.body}\n\nOpen it in Cryonix: {url}\n\n"
             "You get this email because notification emails are on in your Cryonix profile."
         ),
-        from_email=None,
-        recipient_list=[notice.recipient.email],
+        recipients=[notice.recipient.email],
     )
-    Notification.objects.filter(pk=notice.pk).update(emailed=True)
+    if sent:
+        Notification.objects.filter(pk=notice.pk).update(emailed=True)
 
 
 # ---------- Events (Sprint 1: raised by the make_test_notice command on sample data) ----------

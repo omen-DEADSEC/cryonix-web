@@ -107,7 +107,13 @@ pipeline {
                     sh 'sonar-scanner -Dsonar.projectVersion="$SHORT_SHA" -Dsonar.scm.revision="$(git rev-parse HEAD)"'
                 }
                 timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
+                    script {
+                        def gate = waitForQualityGate()
+                        if (gate.status != 'OK') {
+                            withSonarQubeEnv('sonarqube') { sh 'bash jenkins/scripts/sonar-report.sh' }
+                            error "SonarQube quality gate: ${gate.status}. The reasons are listed above."
+                        }
+                    }
                 }
             }
         }

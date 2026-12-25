@@ -10,6 +10,7 @@ export const approveAccountRequest = (id, values) =>
 export const rejectAccountRequest = (id, reason) =>
   api.post(`/users/requests/${id}/reject/`, { reason }).then(data)
 export const inviteUser = (values) => api.post('/users/invite/', values).then(data)
+export const inviteAgain = (id) => api.post(`/users/${id}/invite-again/`).then(data)
 export const setUpAccount = (token, newPassword) =>
   api.post('/auth/account-setup/', { token, new_password: newPassword }).then(data)
 

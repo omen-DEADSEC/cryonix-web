@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import PropTypes from 'prop-types'
 
 import * as accounts from '../api/accounts'
+import { SIGNED_OUT_EVENT } from '../api/client'
 import { useTheme } from '../theme/useTheme'
 import { AuthContext } from './context'
 import { clearToken, readToken, saveToken } from './tokenStorage'
@@ -23,8 +24,18 @@ export function AuthProvider({ children }) {
     accounts
       .getMe()
       .then(setUser)
-      .catch(() => clearToken())
+      .catch(() => {
+        // An ended sign-in is removed by the API client; after a network problem the token
+        // stays, so a reload signs the user in again
+      })
       .finally(() => setChecking(false))
+  }, [])
+
+  // The server ended the sign-in while a page was open: back to the sign-in page
+  useEffect(() => {
+    const onSignedOut = () => setUser(null)
+    window.addEventListener(SIGNED_OUT_EVENT, onSignedOut)
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut)
   }, [])
 
   const signIn = useCallback(async (email, password, keepSignedIn) => {
