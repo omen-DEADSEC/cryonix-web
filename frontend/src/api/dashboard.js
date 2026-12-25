@@ -1,3 +1,4 @@
+import { replaceToken } from '../auth/tokenStorage'
 import api from './client'
 
 const data = (response) => response.data
@@ -48,3 +49,8 @@ export const changePassword = (currentPassword, newPassword) =>
       new_password: newPassword,
     })
     .then(data)
+    .then((answer) => {
+      // Every other device is signed out; this one goes on with the new token
+      replaceToken(answer.token)
+      return answer
+    })

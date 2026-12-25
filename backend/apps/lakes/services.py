@@ -7,8 +7,11 @@ import json
 from collections import Counter
 from datetime import timedelta
 
-from django.db.models import Max, Prefetch
+from django.conf import settings
+from django.db.models import F, Max, Prefetch, Window
 from django.utils import timezone
+
+from apps.system_settings.services import load_settings
 
 from .models import FetchRun, Lake, LakeMeasurement, SatelliteImage
 
@@ -16,29 +19,39 @@ GROWTH_DAYS = 30
 GROWTH_TOLERANCE_DAYS = 15
 COMPARE_IMAGES = 6  # newest images offered for the side-by-side view
 RECENT_IMAGES = 10
-OVERDUE_AFTER = timedelta(hours=36)  # the daily job has missed a day
+OVERDUE_EXTRA = timedelta(hours=12)  # late by this much: the job does not run any more
+LONGEST_RUN = timedelta(hours=1)  # Kubernetes stops a run after an hour
 
 
 def percent_change(new, old):
     return round((new / old - 1) * 100, 1)
 
 
+def _measurements():
+    return LakeMeasurement.objects.select_related("image").defer("outline", "image__clouds")
+
+
 def _lakes():
-    measured = LakeMeasurement.objects.select_related("image").defer("outline", "image__clouds")
+    """Lakes with `recent`: the results that a row needs (the newest one and the weeks before
+    it), newest first. The whole history is read only for the page of one lake."""
+    recent = _measurements().annotate(
+        newest_at=Window(Max("image__acquired_at"), partition_by=F("lake"))
+    )
+    recent = recent.filter(
+        image__acquired_at__gte=F("newest_at") - timedelta(days=GROWTH_DAYS + GROWTH_TOLERANCE_DAYS)
+    )
     return (
         Lake.objects.select_related("valley")
-        .prefetch_related(Prefetch("measurements", queryset=measured, to_attr="history"))
+        .prefetch_related(Prefetch("measurements", queryset=recent, to_attr="recent"))
         .order_by("valley__name", "hazard_rank", "code")
     )
 
 
-def _growth_30_days(history):
+def _growth_30_days(recent):
     """Change against the measurement closest to 30 days before the newest one."""
-    if not history:
-        return None
-    newest = history[0]
+    newest = recent[0]
     target = newest.image.acquired_at - timedelta(days=GROWTH_DAYS)
-    earlier = min(history, key=lambda item: abs(item.image.acquired_at - target))
+    earlier = min(recent, key=lambda item: abs(item.image.acquired_at - target))
     if abs(earlier.image.acquired_at - target) > timedelta(days=GROWTH_TOLERANCE_DAYS):
         return None
     return percent_change(newest.area_ha, earlier.area_ha)
@@ -54,8 +67,17 @@ def _newest_optical_pass():
     )
 
 
+def _is_under_cloud(result, newest_pass):
+    """A newer optical image exists that did not show this lake. A radar result stands in for
+    the optical images of the same days, so it only counts as old after those days."""
+    covered_until = result.image.acquired_at
+    if result.image.sensor == SatelliteImage.Sensor.RADAR:
+        covered_until += timedelta(days=settings.LAKE_RADAR_WINDOW_DAYS)
+    return newest_pass is not None and newest_pass > covered_until
+
+
 def _row(lake, lakes_in_valley, newest_pass):
-    newest = lake.history[0]
+    newest = lake.recent[0]
     passed_at = newest.image.acquired_at
     return {
         "code": lake.code,
@@ -69,23 +91,21 @@ def _row(lake, lakes_in_valley, newest_pass):
         "area_ha": newest.area_ha,
         "past_max_ha": lake.past_max_ha,
         "area_change_percent": percent_change(newest.area_ha, lake.past_max_ha),
-        "growth_30_days_percent": _growth_30_days(lake.history),
+        "growth_30_days_percent": _growth_30_days(lake.recent),
         "hazard_rank": lake.hazard_rank,
         "lakes_in_valley": lakes_in_valley,
         "last_pass": timezone.localdate(passed_at),
         "last_pass_at": passed_at,
         "sensor": newest.image.sensor,
         "sensor_name": newest.image.get_sensor_display(),
-        # A newer optical image exists, but cloud (and no radar image) hid this lake
-        "is_under_cloud": newest_pass.get(lake.valley_id, passed_at)
-        > passed_at + timedelta(days=1),
+        "is_under_cloud": _is_under_cloud(newest, newest_pass.get(lake.valley_id)),
         "is_sample": lake.is_sample,
     }
 
 
 def lake_rows(**filters):
     """Every lake with a result, by valley and hazard rank. `filters` as for Lake.objects."""
-    lakes = [lake for lake in _lakes().filter(**filters) if lake.history]
+    lakes = [lake for lake in _lakes().filter(**filters) if lake.recent]
     totals = Counter(Lake.objects.values_list("valley_id", flat=True))
     newest_pass = _newest_optical_pass()
     return [_row(lake, totals[lake.valley_id], newest_pass) for lake in lakes]
@@ -109,7 +129,7 @@ def _compare_images(code):
 
 def lake_details(code):
     """What the lake page adds to a row: history, images with outlines and the notes (LM-05)."""
-    lake = _lakes().prefetch_related("notes").get(code=code)
+    lake = Lake.objects.prefetch_related("notes").get(code=code)
     return {
         "elevation_m": lake.elevation_m,
         "first_village": lake.first_village,
@@ -120,7 +140,7 @@ def lake_details(code):
                 "area_ha": item.area_ha,
                 "sensor_name": item.image.get_sensor_display(),
             }
-            for item in reversed(lake.history)
+            for item in _measurements().filter(lake=lake).order_by("image__acquired_at")
         ],
         "images": _compare_images(code),
         "notes": [
@@ -155,22 +175,31 @@ def _image_row(image):
     }
 
 
+def _run_row(run, now):
+    if run is None:
+        return None
+    stopped = run.finished_at is None and now - run.started_at > LONGEST_RUN
+    return {
+        "started_at": run.started_at,
+        "status": FetchRun.Status.PROBLEMS if stopped else run.status,
+        "status_name": "Stopped before the end" if stopped else run.get_status_display(),
+        "new_images": run.new_images,
+        "problems": run.problems,
+    }
+
+
 def image_status(valleys, now=None):
     """The last daily run, downloads that failed, and the newest images of these valleys."""
     now = now or timezone.now()
     run = FetchRun.objects.first()
+    every_hours = load_settings().satellite_check_hours
+    allowed = timedelta(hours=every_hours) + OVERDUE_EXTRA
     images = SatelliteImage.objects.filter(valley__in=valleys).select_related("valley")
     not_here = [SatelliteImage.Status.RETRY, SatelliteImage.Status.FAILED]
     return {
-        "last_run": run
-        and {
-            "started_at": run.started_at,
-            "status": run.status,
-            "status_name": run.get_status_display(),
-            "new_images": run.new_images,
-            "problems": run.problems,
-        },
-        "is_overdue": run is None or now - run.started_at > OVERDUE_AFTER,
+        "last_run": _run_row(run, now),
+        "check_every_hours": every_hours,
+        "is_overdue": run is None or now - run.started_at > allowed,
         "failed_downloads": [_image_row(image) for image in images.filter(status__in=not_here)],
         "recent_images": [_image_row(image) for image in images[:RECENT_IMAGES]],
     }

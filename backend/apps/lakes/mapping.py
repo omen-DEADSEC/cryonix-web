@@ -9,11 +9,13 @@ Rules:
 - Mapping never changes a level: only an officer's review does (LM-06, LM-07).
 """
 
+from collections import Counter
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.gis.geos import MultiPolygon
 from django.db import transaction
+from django.db.models.functions import Length
 from django.utils import timezone
 
 from .models import Lake, LakeMeasurement, SatelliteImage
@@ -36,20 +38,43 @@ def is_under_cloud(outline, image):
     return hidden >= settings.LAKE_CLOUD_LIMIT
 
 
-def _latest_outline(lake):
-    latest = lake.measurements.first()
-    return latest.outline if latest else None
+def _known_lakes(valley):
+    """[(lake, its newest outline)] of the valley. Only the newest outline is read."""
+    newest = (
+        LakeMeasurement.objects.filter(lake__valley=valley)
+        .order_by("lake_id", "-image__acquired_at")
+        .distinct("lake_id")
+        .select_related("lake")
+        .defer("lake__location")
+    )
+    return [(measurement.lake, measurement.outline) for measurement in newest]
+
+
+def _boxes_touch(first, second):
+    """Quick check on the bounding boxes, before the slow comparison of the shapes."""
+    west, south, east, north = first
+    other_west, other_south, other_east, other_north = second
+    return (
+        west <= other_east and other_west <= east and south <= other_north and other_south <= north
+    )
 
 
 def _owner(outline, known):
     """The known lake that shares the most ground with the outline, or None."""
-    shared = [(outline.intersection(shape).area, lake) for lake, shape in known if shape]
+    box = outline.extent
+    shared = [
+        (outline.intersection(shape).area, lake)
+        for lake, shape, shape_box in known
+        if _boxes_touch(box, shape_box)
+    ]
     area, lake = max(shared, key=lambda pair: pair[0], default=(0, None))
     return lake if area > 0 else None
 
 
 def _next_code():
-    last = Lake.objects.order_by("-code").values_list("code", flat=True).first()
+    # Longest code first: L-1000 comes after L-999
+    codes = Lake.objects.order_by(Length("code").desc(), "-code").values_list("code", flat=True)
+    last = codes.first()
     number = int(last.split("-")[1]) + 1 if last else 1
     return f"L-{number:03d}"
 
@@ -70,10 +95,7 @@ def _add_lake(outline, image):
 def _lakes_in(image):
     """{lake: outline} for the water in the image that is large enough. Parts of one lake
     are joined; new lakes are added unless cloud touches them."""
-    known = [
-        (lake, _latest_outline(lake))
-        for lake in Lake.objects.filter(valley=image.valley).prefetch_related("measurements")
-    ]
+    known = [(lake, shape, shape.extent) for lake, shape in _known_lakes(image.valley)]
     parts = {}
     for outline in get_source().outlines(image):
         if area_ha(outline) < settings.LAKE_MIN_AREA_HA:
@@ -83,7 +105,7 @@ def _lakes_in(image):
             if is_under_cloud(outline, image):
                 continue
             lake = _add_lake(outline, image)
-            known.append((lake, outline))
+            known.append((lake, outline, outline.extent))
         parts.setdefault(lake, []).append(outline)
     return {lake: MultiPolygon(shapes, srid=4326) for lake, shapes in parts.items()}
 
@@ -97,12 +119,6 @@ def _save(lake, image, outline):
 def _near(image):
     window = timedelta(days=settings.LAKE_RADAR_WINDOW_DAYS)
     return (image.acquired_at - window, image.acquired_at + window)
-
-
-def _has_optical_result(lake, image):
-    return lake.measurements.filter(
-        image__sensor=OPTICAL, image__acquired_at__range=_near(image)
-    ).exists()
 
 
 def _map_optical(image):
@@ -137,8 +153,17 @@ def _use_radar_for(lakes, image):
 
 
 def _map_radar(image):
+    """Use the radar result for a lake unless every optical image of these days shows it."""
+    optical = SatelliteImage.objects.filter(
+        valley=image.valley,
+        sensor=OPTICAL,
+        mapped_at__isnull=False,
+        acquired_at__range=_near(image),
+    )
+    seen = Counter(LakeMeasurement.objects.filter(image__in=optical).values_list("lake", flat=True))
+    optical_images = optical.count()
     for lake, outline in _lakes_in(image).items():
-        if not _has_optical_result(lake, image):
+        if optical_images == 0 or seen[lake.pk] < optical_images:
             _save(lake, image, outline)
 
 

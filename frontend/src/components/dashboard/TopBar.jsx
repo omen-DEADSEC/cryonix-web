@@ -24,7 +24,10 @@ export default function TopBar() {
         />
       </div>
       <div className="topbar__end">
-        <span className="topbar__sample" title="Sprint 1 shows invented lakes, nodes and alerts">
+        <span
+          className="topbar__sample"
+          title="The lakes, nodes and alerts are invented for testing"
+        >
           Sample data
         </span>
         <ThemeToggle />

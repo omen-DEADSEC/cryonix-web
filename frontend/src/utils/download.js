@@ -21,7 +21,16 @@ export function saveDownload(response, fallbackName) {
   saveBlob(response.data, fileNameFrom(response, fallbackName))
 }
 
-const csvCell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`
+// A text that starts like a formula gets an apostrophe, so Excel shows it and does not run it.
+// Changes such as "+10.2% vs maximum" are safe: only letters, digits and spaces follow the %.
+const FORMULA_START = /^[=+\-@\t\r]/
+const PLAIN_CHANGE = /^[+-][\d.]+%[a-z0-9 ]*$/i
+
+function csvCell(value) {
+  const text = String(value ?? '')
+  const safe = FORMULA_START.test(text) && !PLAIN_CHANGE.test(text) ? `'${text}` : text
+  return `"${safe.replaceAll('"', '""')}"`
+}
 
 /** Saves a table shown on the page as CSV. `columns` are [heading, (row) => value] pairs. */
 export function saveCsv(fileName, columns, rows) {

@@ -37,6 +37,11 @@
   color: var(--color-text-secondary);
 }
 
+.table .link-button {
+  display: block;
+  text-align: left;
+}
+
 .link-button {
   padding: 0;
   font: inherit;
@@ -1280,6 +1285,32 @@ a.button:hover {
   white-space: nowrap;
   background: rgba(6, 20, 35, 0.8);
   border-radius: 4px;
+}
+
+.valley-marker__facts {
+  display: none;
+}
+
+.valley-marker--label-left {
+  flex-direction: row-reverse;
+}
+
+.valley-marker--label-left .valley-marker__label {
+  margin-right: 16px;
+  margin-left: 0;
+}
+
+.valley-marker--label-short:not(:hover, :focus-visible)
+
+/* The full label of the marker under the pointer comes to the front */
+.valley-marker:hover,
+.valley-marker:focus-visible {
+  z-index: 1;
+}
+
+.valley-marker__facts {
+  display: block;
+  font-weight: 400;
 }
 
 .valley-marker--baseline {

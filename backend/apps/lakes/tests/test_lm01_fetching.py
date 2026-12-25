@@ -15,10 +15,11 @@ from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.lakes.fetching import fetch_images
+from apps.lakes.fetching import fetch_images, is_due
 from apps.lakes.models import FetchRun, SatelliteImage
 from apps.lakes.source import SourceError
 from apps.organisations.models import Organisation
+from apps.system_settings.services import load_settings
 
 from .factories import at
 
@@ -31,14 +32,41 @@ CRONJOB = Path("infra/k8s/overlays/production/fetch-images-cronjob.yaml")
 # ---------- a scheduled job looks for new images every day ----------
 
 
-def test_the_production_cronjob_runs_the_command_every_day():
+def test_the_production_cronjob_starts_the_command():
     repository = Path(__file__).resolve().parents[4]
     if not (repository / CRONJOB).exists():
         pytest.skip("Only the backend folder is here (inside its container)")
     manifest = (repository / CRONJOB).read_text()
 
-    assert "fetch_satellite_images" in manifest
-    assert re.search(r'schedule: "\d+ \d+ \* \* \*"', manifest)
+    assert '"fetch_satellite_images", "--if-due"' in manifest
+    assert re.search(r'schedule: "\d+ \* \* \* \*"', manifest)  # every hour, see is_due
+
+
+def test_the_job_works_once_a_day(fake_source, capsys):
+    call_command("fetch_satellite_images", "--if-due")
+    call_command("fetch_satellite_images", "--if-due")
+
+    assert "Not due yet." in capsys.readouterr().out
+    assert FetchRun.objects.count() == 1
+    start = FetchRun.objects.get().started_at
+    assert is_due(start + timedelta(hours=23)) is False
+    assert is_due(start + timedelta(hours=23, minutes=45)) is True
+
+
+def test_the_job_follows_the_time_in_the_settings(fake_source):
+    settings_row = load_settings()
+    settings_row.satellite_check_hours = 6
+    settings_row.save()
+    start = fetch_images().started_at
+
+    assert is_due(start + timedelta(hours=5)) is False
+    assert is_due(start + timedelta(hours=6)) is True
+
+
+def test_a_run_that_never_ended_does_not_count(db):
+    FetchRun.objects.create(started_at=timezone.now())
+
+    assert is_due() is True
 
 
 def test_the_command_fetches_images_and_reports_the_result(fake_source, capsys):
@@ -142,6 +170,48 @@ def test_mapping_is_tried_again_when_the_model_does_not_answer(fake_source, monk
     fetch_images(now=at(12, 21))
     image.refresh_from_db()
     assert image.mapped_at is not None
+
+
+# ---------- an error that nobody planned for ----------
+
+
+def test_one_unexpected_error_does_not_stop_the_other_images(fake_source, monkeypatch):
+    def broken(image):
+        if image.valley.name == "Ghizer":
+            raise TimeoutError("connection to 10.0.0.5 timed out")
+
+    monkeypatch.setattr(fake_source, "download", broken)
+
+    run = fetch_images(now=at(12, 20))
+
+    assert (run.status, run.downloaded, run.failed) == (FetchRun.Status.PROBLEMS, 1, 1)
+    image = SatelliteImage.objects.get(scene_id="TEST_Ghizer")
+    assert image.status == SatelliteImage.Status.RETRY
+    assert image.last_error.startswith("Unexpected error (TimeoutError)")
+    assert "10.0.0.5" not in image.last_error  # internal details stay in the log
+
+
+def test_a_run_that_stops_early_gets_an_end_and_a_reason(fake_source, monkeypatch):
+    def broken(run):
+        raise MemoryError
+
+    monkeypatch.setattr("apps.lakes.fetching._map_all", broken)
+
+    with pytest.raises(MemoryError):
+        fetch_images(now=at(12, 20))
+
+    run = FetchRun.objects.get()
+    assert run.status == FetchRun.Status.PROBLEMS
+    assert run.finished_at is not None
+    assert run.problems[0].startswith("The run stopped early.")
+
+
+def test_status_page_shows_a_run_that_was_killed(client_for, officer):
+    FetchRun.objects.create(started_at=timezone.now() - timedelta(hours=2))
+
+    run = client_for(officer).get(IMAGES_URL).json()["last_run"]
+
+    assert (run["status"], run["status_name"]) == ("problems", "Stopped before the end")
 
 
 # ---------- and shown on the system status page ----------

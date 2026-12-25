@@ -1,9 +1,10 @@
 """The daily job: look for new images, download them, map the lakes (LM-01, LM-02).
 
-Run by `manage.py fetch_satellite_images`; on AWS a Kubernetes CronJob starts it every
-morning (infra/k8s/overlays/production/fetch-images-cronjob.yaml). A failed download never
-stops the job: the image is tried again on the next run, up to IMAGE_MAX_ATTEMPTS times, and
-the system status page shows it.
+Run by `manage.py fetch_satellite_images`. On AWS a Kubernetes CronJob starts it every hour
+with `--if-due` (infra/k8s/overlays/production/fetch-images-cronjob.yaml), and it works as
+often as the Settings page says: every 24 hours unless an administrator changes it. A failed
+download never stops the job: the image is tried again on the next run, up to
+IMAGE_MAX_ATTEMPTS times, and the system status page shows it.
 """
 
 import logging
@@ -13,6 +14,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.places.models import Valley
+from apps.system_settings.services import load_settings
 
 from .mapping import images_to_map, map_image
 from .models import FetchRun, SatelliteImage
@@ -20,6 +22,7 @@ from .source import SourceError, get_source
 
 logger = logging.getLogger(__name__)
 Status = SatelliteImage.Status
+EARLY = timedelta(minutes=30)
 
 
 def _search_from(valley, now):
@@ -47,6 +50,16 @@ def _find_new_images(valley, now):
     return added
 
 
+def _reason(error, what):
+    """The text for the status page. An error nobody planned for goes to the log in full; the
+    page only names its kind, because the text may hold internal details."""
+    if isinstance(error, SourceError):
+        logger.warning("%s: %s", what, error)
+        return str(error)
+    logger.error("%s: unexpected error", what, exc_info=error)
+    return f"Unexpected error ({type(error).__name__}). The details are in the server log."
+
+
 def _download(image):
     """True when the image is here. A failure is saved on the image, not raised."""
     image.attempts += 1
@@ -54,26 +67,24 @@ def _download(image):
     try:
         get_source().download(image)
         image.status, image.last_error = Status.DOWNLOADED, ""
-    except SourceError as error:
+    except Exception as error:  # one bad image must not stop the others
         gave_up = image.attempts >= settings.IMAGE_MAX_ATTEMPTS
         image.status = Status.FAILED if gave_up else Status.RETRY
-        image.last_error = str(error)[:300]
-        logger.warning("Download of %s failed: %s", image.scene_id, error)
+        image.last_error = _reason(error, f"Download of {image.scene_id}")[:300]
     image.save(update_fields=["attempts", "last_try_at", "status", "last_error"])
     return image.status == Status.DOWNLOADED
 
 
-def fetch_images(now=None):
-    """One run of the daily job. Returns its FetchRun."""
-    now = now or timezone.now()
-    run = FetchRun.objects.create(started_at=now)
-
+def _search_all(run, now):
     for valley in Valley.objects.filter(is_pilot=True):
         try:
             run.new_images += _find_new_images(valley, now)
-        except SourceError as error:
-            run.problems.append(f"{valley.name}: could not look for new images. {error}")
+        except Exception as error:  # the other valleys are still searched
+            reason = _reason(error, f"Search for {valley.name}")
+            run.problems.append(f"{valley.name}: could not look for new images. {reason}")
 
+
+def _download_all(run):
     waiting = SatelliteImage.objects.filter(status__in=[Status.WAITING, Status.RETRY])
     for image in waiting.select_related("valley").order_by("acquired_at"):
         if _download(image):
@@ -81,13 +92,39 @@ def fetch_images(now=None):
         else:
             run.failed += 1
 
+
+def _map_all(run):
     for image in images_to_map():
         try:
             map_image(image)
-        except SourceError as error:
-            run.problems.append(f"{image.scene_id}: lakes not mapped yet. {error}")
+        except Exception as error:  # tried again on the next run
+            reason = _reason(error, f"Mapping of {image.scene_id}")
+            run.problems.append(f"{image.scene_id}: lakes not mapped yet. {reason}")
 
-    run.status = FetchRun.Status.PROBLEMS if run.failed or run.problems else FetchRun.Status.OK
-    run.finished_at = timezone.now()
-    run.save()
+
+def is_due(now=None):
+    """Whether the time set in Settings, "Satellite check every (hours)", has passed since the
+    last run that ended. The job starts every hour, so a few minutes early is on time."""
+    now = now or timezone.now()
+    last = FetchRun.objects.filter(finished_at__isnull=False).first()
+    wait = timedelta(hours=load_settings().satellite_check_hours) - EARLY
+    return last is None or now - last.started_at >= wait
+
+
+def fetch_images(now=None):
+    """One run of the job. Returns its FetchRun, which always gets an end."""
+    now = now or timezone.now()
+    run = FetchRun.objects.create(started_at=now, status=FetchRun.Status.RUNNING)
+    try:
+        _search_all(run, now)
+        _download_all(run)
+        _map_all(run)
+    except Exception as error:
+        run.problems.append(f"The run stopped early. {_reason(error, 'Satellite job')}")
+        raise
+    finally:
+        problems = run.failed or run.problems
+        run.status = FetchRun.Status.PROBLEMS if problems else FetchRun.Status.OK
+        run.finished_at = timezone.now()
+        run.save()
     return run

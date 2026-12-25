@@ -34,13 +34,14 @@ const FAILED_COLUMNS = [
   { key: 'last_error', label: 'Reason' },
 ]
 
-function LastRun({ run, isOverdue }) {
-  if (!run) return <Alert kind="info">The daily check for new images has not run yet.</Alert>
+function LastRun({ run, isOverdue, everyHours }) {
+  if (!run) return <Alert kind="info">The check for new images has not run yet.</Alert>
   return (
     <>
       {isOverdue && (
         <Alert kind="error">
-          The daily check has not run since {whenText(run.started_at)}. It should run every day.
+          The check has not run since {whenText(run.started_at)}. It should run every {everyHours}{' '}
+          hours.
         </Alert>
       )}
       <p>
@@ -63,10 +64,11 @@ LastRun.propTypes = {
     problems: PropTypes.arrayOf(PropTypes.string).isRequired,
   }),
   isOverdue: PropTypes.bool.isRequired,
+  everyHours: PropTypes.number.isRequired,
 }
 
 // LM-01 (FC-25): the daily image job on the system status page. Failed downloads come first;
-// they are tried again by the next daily run.
+// they are tried again by the next run.
 export default function SatelliteImageStatus() {
   const [status, setStatus] = useState(null)
   const [error, setError] = useState(null)
@@ -83,7 +85,7 @@ export default function SatelliteImageStatus() {
   const { last_run: run, failed_downloads: failed, recent_images: recent } = status
   return (
     <div className="status-images">
-      <LastRun run={run} isOverdue={status.is_overdue} />
+      <LastRun run={run} isOverdue={status.is_overdue} everyHours={status.check_every_hours} />
       <h3>Failed downloads</h3>
       {failed.length === 0 ? (
         <p className="muted">None. Every image was downloaded.</p>

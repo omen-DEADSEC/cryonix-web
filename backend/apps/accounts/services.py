@@ -6,7 +6,6 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.tokens import default_token_generator
-from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 from django.utils.encoding import force_bytes
@@ -14,6 +13,7 @@ from django.utils.http import urlsafe_base64_encode
 
 from apps.audit.models import AuditEntry
 from apps.audit.services import record
+from apps.core.mail import deliver
 
 from . import sms
 from .models import STAFF_ROLES, AccountRequest, PhoneVerification, Role, User
@@ -44,7 +44,7 @@ def notify_admins_of_request(account_request: AccountRequest) -> None:
     recipients += [email for _name, email in settings.ADMINS if email not in recipients]
     if not recipients:
         return
-    send_mail(
+    deliver(
         subject=f"Cryonix: new staff account request from {account_request.full_name}",
         message=(
             "A new staff account request is waiting for review.\n\n"
@@ -54,8 +54,7 @@ def notify_admins_of_request(account_request: AccountRequest) -> None:
             f"Reason: {account_request.reason}\n\n"
             "Review it in Cryonix under Users and roles."
         ),
-        from_email=None,
-        recipient_list=recipients,
+        recipients=recipients,
     )
 
 
@@ -163,7 +162,7 @@ def send_password_reset(email: str) -> None:
     token = default_token_generator.make_token(user)
     link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password/{uid}/{token}"
     minutes = settings.PASSWORD_RESET_TIMEOUT // 60
-    send_mail(
+    deliver(
         subject="Cryonix: set a new password",
         message=(
             f"Hello {user.get_short_name() or ''},\n\n"
@@ -172,6 +171,5 @@ def send_password_reset(email: str) -> None:
             "The link works once. If you did not ask for this, ignore this email; your password "
             "stays the same."
         ),
-        from_email=None,
-        recipient_list=[user.email],
+        recipients=[user.email],
     )

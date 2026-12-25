@@ -25,6 +25,10 @@ export function whenText(isoDate) {
   return `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`
 }
 
+/** "21 Dec" */
+export const dayText = (isoDate) =>
+  new Date(isoDate).toLocaleDateString([], { day: 'numeric', month: 'short' })
+
 /** Roles an administrator gives to dashboard accounts (backend Role, without community). */
 export const STAFF_ROLE_OPTIONS = [
   { value: 'admin', label: 'System administrator' },

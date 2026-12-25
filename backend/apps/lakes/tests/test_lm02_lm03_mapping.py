@@ -102,6 +102,16 @@ def test_new_water_becomes_a_new_lake_with_the_next_code(fake_source, ghizer):
     assert lake.measurements.count() == 2
 
 
+def test_codes_go_on_after_l_999(fake_source, ghizer, badswat):
+    Lake.objects.filter(code="L-002").update(code="L-999")
+    Lake.objects.filter(code="L-003").update(code="L-1000")
+    fake_source.found = [water(73.4, 36.5)]
+
+    map_image(add_image(ghizer, "S2", at(12, 20)))
+
+    assert Lake.objects.filter(code="L-1001").exists()
+
+
 def test_the_first_lake_of_all_is_l_001(fake_source, ghizer):
     Lake.objects.all().delete()
     fake_source.found = [water(73.4, 36.5)]
@@ -155,6 +165,36 @@ def test_radar_is_used_for_a_lake_under_cloud(fake_source, ghizer, badswat, rada
     assert row["is_under_cloud"] is False
 
 
+def test_radar_from_two_days_before_is_not_called_cloudy(fake_source, ghizer, badswat):
+    fake_source.found = [water(73.582, 36.735)]
+    map_image(add_image(ghizer, "S1", at(12, 20, 18)))
+    map_image(add_image(ghizer, "S2", at(12, 22), clouds=cloud_over(badswat)))
+
+    row = lake_rows(code="L-001")[0]
+
+    assert (row["sensor"], row["is_under_cloud"]) == ("S1", False)
+
+
+def test_an_old_radar_result_is_marked_when_cloud_stays(fake_source, ghizer, badswat):
+    fake_source.found = [water(73.582, 36.735)]
+    map_image(add_image(ghizer, "S1", at(12, 16, 18)))
+    map_image(add_image(ghizer, "S2", at(12, 22), clouds=cloud_over(badswat)))
+
+    assert lake_rows(code="L-001")[0]["is_under_cloud"] is True
+
+
+def test_late_radar_is_used_although_an_earlier_optical_image_was_clear(
+    fake_source, ghizer, badswat
+):
+    fake_source.found = [water(73.582, 36.735)]
+    map_image(add_image(ghizer, "S2", at(12, 20)))
+    map_image(add_image(ghizer, "S2", at(12, 22), clouds=cloud_over(badswat)))
+
+    map_image(add_image(ghizer, "S1", at(12, 21, 18)))
+
+    assert newest(badswat).image.sensor == "S1"
+
+
 def test_only_the_lakes_under_cloud_use_radar(fake_source, ghizer, badswat):
     immit = Lake.objects.get(code="L-002")
     fake_source.found = [water(73.582, 36.735), water(73.705, 36.752)]
@@ -190,6 +230,16 @@ def test_water_under_cloud_is_not_taken_as_a_new_lake(fake_source, ghizer, badsw
     map_image(add_image(ghizer, "S2", at(12, 20), clouds=cloud_over(badswat)))
 
     assert Lake.objects.count() == 5
+
+
+def test_mapping_reads_only_the_newest_outlines(
+    fake_source, ghizer, badswat, django_assert_max_num_queries
+):
+    fake_source.found = [water(73.582, 36.735)]
+    image = add_image(ghizer, "S2", at(12, 20))
+
+    with django_assert_max_num_queries(10):
+        map_image(image)
 
 
 def test_optical_images_are_mapped_before_radar(ghizer):

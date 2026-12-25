@@ -40,6 +40,12 @@ configMapGenerator:
       - MODEL_SERVICE_URL=http://model-service:8001
       - MODEL_SERVICE_ENV=production
       - GUNICORN_WORKERS=2
+      # Request limits for the public forms. The load balancer hides the visitors' addresses, so
+      # on AWS each limit counts for all visitors together and is higher than on a PC.
+      - THROTTLE_ACCOUNT_REQUEST=30/hour
+      - THROTTLE_PHONE_CODE=60/hour
+      - THROTTLE_SIGN_IN=120/minute
+      - THROTTLE_PASSWORD_RESET=60/hour
 
 # Placeholder image names. Jenkins replaces them with the real Docker Hub image and tag:
 #   kustomize edit set image cryonix-backend=docker.io/kernelsystems/cryonix-images:backend-<commit>

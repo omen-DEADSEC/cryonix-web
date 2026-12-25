@@ -43,7 +43,7 @@ const COLUMNS = [
     key: 'code',
     label: 'Lake',
     strong: true,
-    sortBy: (lake) => lake.code,
+    sortBy: (lake) => Number(lake.code.split('-')[1]), // L-1000 comes after L-999
     render: (lake) => (
       <Link to={`/lakes/${lake.code}`}>
         {lake.code} · {lake.name}

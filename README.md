@@ -116,13 +116,30 @@ pre-commit install
 | Rebuild after changing requirements | `docker compose up --build` |
 | Django migrations | `docker compose exec backend python manage.py makemigrations` then `... migrate` |
 | Django shell | `docker compose exec backend python manage.py shell` |
-| Fetch satellite images and map the lakes (runs daily on AWS) | `docker compose exec backend python manage.py fetch_satellite_images` |
+| Fetch satellite images and map the lakes (on AWS it runs by itself, see Settings) | `docker compose exec backend python manage.py fetch_satellite_images` |
 | Backend tests | `docker compose exec backend pytest` |
 | Model service tests | `docker compose exec model-service pytest` |
 | Python lint / format | `ruff check .` / `ruff format .` |
 | React lint / format | `npm run lint` / `npm run format` (in `frontend/`) |
 | Logs of one service | `docker compose logs -f backend` |
 | Wipe the local database | `docker compose down -v` (deletes all local data) |
+
+## Email on AWS
+
+Account requests, invitations, password resets and notifications are sent by email. Until a mail
+server is set, AWS only writes them to the log of the backend pod. Set it once on the k3s master;
+the values never go into Git:
+
+```bash
+sudo kubectl -n cryonix-production create secret generic cryonix-email \
+  --from-literal=EMAIL_URL='smtp+tls://<user>:<password>@<mail server>:587' \
+  --from-literal=DEFAULT_FROM_EMAIL='Cryonix <<address the mail server allows>>'
+sudo kubectl -n cryonix-production rollout restart deployment/backend
+```
+
+A special character in the user or password must be URL-encoded (`@` is `%40`). To change the
+values, delete the secret (`sudo kubectl -n cryonix-production delete secret cryonix-email`) and
+create it again.
 
 ## Troubleshooting
 

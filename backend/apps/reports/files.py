@@ -11,8 +11,10 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from apps.core.spreadsheets import safe_cell
+
 SAMPLE_NOTICE = (
-    "Sample data: Sprint 1 uses invented lakes, nodes, alerts and plans for testing. "
+    "Sample data: these are invented lakes, nodes, alerts and plans for testing. "
     "Do not use these numbers for decisions."
 )
 BRAND = colors.HexColor("#0B5C8A")
@@ -26,7 +28,7 @@ def as_csv(report, rows):
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow([heading for heading, _ in report.columns])
-    writer.writerows(table_values(report, rows))
+    writer.writerows([[safe_cell(cell) for cell in row] for row in table_values(report, rows)])
     # The BOM lets Excel open the file as UTF-8 (names may contain non-English letters)
     return ("\ufeff" + buffer.getvalue()).encode("utf-8")
 
