@@ -37,6 +37,11 @@ export const getExposure = forValley('/monitoring/exposure/')
 export const getShelters = forValley('/monitoring/shelters/')
 export const getNodes = forValley('/monitoring/nodes/')
 
+// LM-06, LM-07: flagged lakes of every valley the user may see, and the officer's decision
+export const getReviews = () => api.get('/monitoring/reviews/').then(data)
+export const sendReview = (id, decision, note) =>
+  api.post(`/monitoring/reviews/${id}/`, { decision, note }).then(data)
+
 // LM-01: satellite image downloads, for the system status page
 export const getImageStatus = () => api.get('/monitoring/images/').then(data)
 

@@ -9,6 +9,7 @@ import EmptyState from '../../components/dashboard/EmptyState'
 import LevelBadge from '../../components/dashboard/LevelBadge'
 import LevelLegend from '../../components/dashboard/LevelLegend'
 import MapPanel from '../../components/dashboard/MapPanel'
+import NeedsReviewBadge from '../../components/dashboard/NeedsReviewBadge'
 import ValleyPage from '../../components/dashboard/ValleyPage'
 import { SearchIcon } from '../../components/icons'
 import SelectField from '../../components/SelectField'
@@ -45,9 +46,16 @@ const COLUMNS = [
     strong: true,
     sortBy: (lake) => Number(lake.code.split('-')[1]), // L-1000 comes after L-999
     render: (lake) => (
-      <Link to={`/lakes/${lake.code}`}>
-        {lake.code} · {lake.name}
-      </Link>
+      <>
+        <Link to={`/lakes/${lake.code}`}>
+          {lake.code} · {lake.name}
+        </Link>
+        {lake.needs_review && (
+          <span className="table__label">
+            <NeedsReviewBadge />
+          </span>
+        )}
+      </>
     ),
   },
   { key: 'valley', label: 'District', sortBy: (lake) => lake.valley },
@@ -63,7 +71,12 @@ const COLUMNS = [
     key: 'hazard_rank',
     label: 'Hazard rank',
     sortBy: (lake) => lake.hazard_rank,
-    render: rankText,
+    render: (lake) => (
+      <>
+        {rankText(lake)}
+        <span className="table__sub">{lake.hazard_score} points</span>
+      </>
+    ),
   },
   {
     key: 'level',
@@ -87,9 +100,12 @@ const EXPORT_COLUMNS = [
   ['Area (km²)', (lake) => areaKm2(lake.area_ha)],
   ['Change', changeText],
   ['Hazard rank', rankText],
+  ['Hazard score', (lake) => lake.hazard_score],
   ['Level', (lake) => LEVEL_LABELS[lake.level]],
   ['Last pass', (lake) => lake.last_pass],
   ['Sensor', (lake) => lake.sensor_name],
+  ['Model agreement (%)', (lake) => lake.agreement_percent ?? ''],
+  ['Needs review', (lake) => (lake.needs_review ? 'Yes' : 'No')],
   ['Sample data', (lake) => (lake.is_sample ? 'Yes' : 'No')],
 ]
 

@@ -1604,3 +1604,84 @@ a.button:hover {
 .lake-page > .overview-grid {
   width: 100%;
 }
+
+/* ---------- Review, weather and hazard score (LM-06 to LM-10, Figma W05, W06) ---------- */
+.table__label {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+.table__strong .table__sub {
+  font-weight: 400;
+}
+
+.review-buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.info-banner svg {
+  flex: none;
+}
+
+.info-banner--flat {
+  margin-top: 0;
+}
+
+.info-banner--first {
+  margin: 0 0 var(--space-4);
+}
+
+.dialog--wide {
+  width: min(920px, calc(100vw - 32px));
+}
+
+.review {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-5);
+}
+
+.review__image,
+.review__facts {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.review .outline-map {
+  height: 300px;
+}
+
+.outline-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.outline-key__uncertain::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  background: #ff9f1c;
+  border-radius: 3px;
+}
+
+.weather,
+.weather .chart-data {
+  min-width: 0;
+}
+
+.weather .table :is(th, td) {
+  padding: var(--space-2);
+}
+
+.weather__state {
+  display: flex;
+  gap: var(--space-2);
+}

@@ -5,9 +5,12 @@ import { getLake } from '../../api/dashboard'
 import Alert from '../../components/Alert'
 import AreaChart from '../../components/dashboard/AreaChart'
 import Badge from '../../components/dashboard/Badge'
+import HazardFactors from '../../components/dashboard/HazardFactors'
 import { CompareImages, LatestImage } from '../../components/dashboard/LakeImages'
 import LevelBadge from '../../components/dashboard/LevelBadge'
 import PageHeader from '../../components/dashboard/PageHeader'
+import { PastReviews, WaitsForReview } from '../../components/dashboard/LakeReviews'
+import WeatherWatch from '../../components/dashboard/WeatherWatch'
 import { areaKm2, formatNumber, signedPercent, whenText } from '../../dashboard/format'
 import { useItem } from '../../dashboard/hooks'
 
@@ -131,6 +134,7 @@ function LakeDetails({ code }) {
     <>
       <PageHeader title={`${lake.code} · ${lake.name}`} subtitle={subtitleOf(lake)} />
       <div className="lake-page">
+        {lake.open_flag && <WaitsForReview flag={lake.open_flag} />}
         {lake.is_sample && (
           <p className="sample-note">
             <Badge tone="blue">Sample data</Badge> An invented lake for testing; the values are not
@@ -139,7 +143,11 @@ function LakeDetails({ code }) {
         )}
         <div className="overview-grid">
           <div className="overview-side">
-            <LatestImage image={lake.images[0]} isSample={lake.is_sample} />
+            <LatestImage
+              image={lake.images[0]}
+              needsReview={lake.needs_review}
+              isSample={lake.is_sample}
+            />
             <section className="card" aria-labelledby="history-title">
               <h2 id="history-title" className="card__title">
                 Lake area history
@@ -150,7 +158,10 @@ function LakeDetails({ code }) {
           </div>
           <div className="overview-side">
             <LakeStatus lake={lake} />
+            <WeatherWatch weather={lake.weather} />
             <LakeNotes notes={lake.notes} />
+            <HazardFactors lake={lake} />
+            <PastReviews reviews={lake.reviews} />
           </div>
         </div>
         <Link to="/lakes" className="back-link">

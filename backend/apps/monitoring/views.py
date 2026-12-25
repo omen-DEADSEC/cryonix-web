@@ -2,22 +2,28 @@
 pages a notification opens (DR-04). Lakes come from apps/lakes, the rest is sample data."""
 
 from django.http import Http404
+from django.shortcuts import get_object_or_404
+from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import (
     CanManageShelters,
+    CanReviewLakes,
     CanViewExposure,
     CanViewLakes,
     CanViewNetwork,
 )
+from apps.lakes.models import Lake, LakeFlag
+from apps.lakes.reviews import ReviewError, decide, open_flag, past_reviews, review_queue
 from apps.lakes.services import image_status, lake_details, lake_rows
+from apps.lakes.weather import weather_card
 from apps.organisations.services import can_see_valley, visible_valleys
 from apps.system_settings.services import load_settings
 
 from . import services
 from .overview import overview
-from .serializers import ValleyQuerySerializer
+from .serializers import ReviewSerializer, ValleyQuerySerializer
 
 
 def _node_row(node, settings):
@@ -109,7 +115,45 @@ class LakeDetailView(APIView):
         lake = services.get_lake(code)
         if lake is None or not can_see_valley(request.user, lake["valley"]):
             raise Http404
-        return Response({**lake, **lake_details(code)})
+        saved = Lake.objects.get(code=code)
+        return Response(
+            {
+                **lake,
+                **lake_details(code),
+                "open_flag": open_flag(saved),
+                "reviews": past_reviews(saved),
+                "weather": weather_card(saved),
+            }
+        )
+
+
+class ReviewQueueView(APIView):
+    """LM-06, LM-07: the flagged lakes that wait for an officer, of every valley the user may
+    see, so that none is missed."""
+
+    permission_classes = [CanReviewLakes]
+
+    def get(self, request):
+        return Response({"results": review_queue(visible_valleys(request.user))})
+
+
+class ReviewView(APIView):
+    """LM-07: POST {"decision": "confirm" | "reject", "note": "..."} for one flag."""
+
+    permission_classes = [CanReviewLakes]
+
+    def post(self, request, pk):
+        flag = get_object_or_404(LakeFlag.objects.select_related("lake__valley"), pk=pk)
+        if not can_see_valley(request.user, flag.lake.valley.name):
+            raise Http404
+        form = ReviewSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        confirm = form.validated_data["decision"] == ReviewSerializer.CONFIRM
+        try:
+            lake = decide(pk, request.user, confirm, form.validated_data["note"])
+        except ReviewError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_409_CONFLICT)
+        return Response({"lake": lake.code, "level": lake.level})
 
 
 class ImageStatusView(APIView):

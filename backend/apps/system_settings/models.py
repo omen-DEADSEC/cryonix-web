@@ -18,6 +18,17 @@ class SystemSettings(models.Model):
         default=True,
         help_text="Watch only when growth and a heat wave or heavy rain occur together",
     )
+    # Dangerous weather (LM-08): a heat wave or heavy rain in the forecast
+    heat_above_normal_c = models.PositiveSmallIntegerField(
+        default=5, validators=[MinValueValidator(1), MaxValueValidator(20)]
+    )
+    heat_days = models.PositiveSmallIntegerField(
+        default=3, validators=[MinValueValidator(1), MaxValueValidator(7)]
+    )
+    # Empty = rain does not count yet: the limit is still to be decided with the supervisor
+    heavy_rain_mm = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(500)]
+    )
     shelter_filling_percent = models.PositiveSmallIntegerField(
         default=90, validators=[MinValueValidator(50), MaxValueValidator(100)]
     )
