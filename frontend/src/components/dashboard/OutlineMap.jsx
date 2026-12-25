@@ -11,9 +11,8 @@ const EARLIER_COLOUR = '#ffffff'
 
 function boundsOf(outlines) {
   const bounds = new maplibregl.LngLatBounds()
-  outlines.forEach((outline) =>
-    outline.coordinates.flat(2).forEach((position) => bounds.extend(position)),
-  )
+  const rings = outlines.flatMap((outline) => outline.coordinates.flat())
+  rings.flat().forEach((position) => bounds.extend(position))
   return bounds
 }
 

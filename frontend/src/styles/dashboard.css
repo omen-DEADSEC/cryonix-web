@@ -1288,7 +1288,8 @@ a.button:hover {
 }
 
 .valley-marker__facts {
-  display: none;
+  display: block;
+  font-weight: 400;
 }
 
 .valley-marker--label-left {
@@ -1300,17 +1301,15 @@ a.button:hover {
   margin-left: 0;
 }
 
-.valley-marker--label-short:not(:hover, :focus-visible)
+/* Crowded: only the ID, until the pointer or the keyboard is on the marker */
+.valley-marker--label-short:not(:hover, :focus-visible) .valley-marker__facts {
+  display: none;
+}
 
 /* The full label of the marker under the pointer comes to the front */
 .valley-marker:hover,
 .valley-marker:focus-visible {
   z-index: 1;
-}
-
-.valley-marker__facts {
-  display: block;
-  font-weight: 400;
 }
 
 .valley-marker--baseline {

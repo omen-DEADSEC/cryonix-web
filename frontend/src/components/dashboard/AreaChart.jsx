@@ -29,14 +29,14 @@ function gridStep(maximum) {
   return [1, 2, 2.5, 5, 10].map((factor) => factor * power).find((step) => step >= rough)
 }
 
+/** The first day of every month after `first`, up to `last`. */
 function monthStarts(first, last) {
-  const months = []
-  const date = new Date(first.getFullYear(), first.getMonth() + 1, 1)
-  while (date <= last) {
-    months.push(new Date(date))
-    date.setMonth(date.getMonth() + 1)
-  }
-  return months
+  const years = last.getFullYear() - first.getFullYear()
+  const count = years * 12 + last.getMonth() - first.getMonth()
+  return Array.from(
+    { length: count },
+    (_, index) => new Date(first.getFullYear(), first.getMonth() + 1 + index, 1),
+  )
 }
 
 function scalesFor(points, pastMaximum, width) {

@@ -44,10 +44,10 @@ def test_a_lake_has_what_the_map_and_the_list_show(client_for, officer, ghizer):
     first = client_for(officer).get(LAKES_URL, {"valley": ghizer.pk}).json()["results"][0]
 
     assert first["code"] == "L-001"
-    assert first["area_ha"] == 18.4
+    assert first["area_ha"] == pytest.approx(18.4)
     assert first["level"] == "watch"
     assert first["last_pass_at"].startswith("2026-12-12T05:40")  # 10:40 in Pakistan
-    assert (first["lat"], first["lng"]) == (36.735, 73.582)
+    assert (first["lat"], first["lng"]) == pytest.approx((36.735, 73.582))
     assert first["district"] == "Gupis-Yasin and Ghizer"
     assert first["lakes_in_valley"] == 3
 
@@ -80,7 +80,7 @@ def test_a_lake_hidden_by_cloud_says_so(client_for, officer, ghizer):
 def test_growth_in_30_days(ghizer):
     rows = {row["code"]: row for row in lake_rows(valley=ghizer)}
 
-    assert rows["L-001"]["growth_30_days_percent"] == 10.8  # 16.6 ha on 12 November
+    assert rows["L-001"]["growth_30_days_percent"] == pytest.approx(10.8)  # 16.6 ha on 12 November
 
 
 def test_no_growth_figure_without_an_older_result(badswat):
@@ -101,11 +101,11 @@ def test_a_lake_without_any_result_is_not_listed(badswat):
 def test_area_history_with_the_past_maximum(client_for, officer):
     lake = client_for(officer).get(lake_url("L-001")).json()
 
-    assert lake["past_max_ha"] == 16.7
+    assert lake["past_max_ha"] == pytest.approx(16.7)
     assert len(lake["history"]) == 13
     times = [point["acquired_at"] for point in lake["history"]]
     assert times == sorted(times)
-    assert lake["history"][-1]["area_ha"] == 18.4
+    assert lake["history"][-1]["area_ha"] == pytest.approx(18.4)
 
 
 def test_history_names_the_sensor_of_each_result(client_for, officer):
@@ -140,7 +140,8 @@ def test_lake_facts_of_the_design(client_for, officer):
     lake = client_for(officer).get(lake_url("L-001")).json()
 
     assert lake["elevation_m"] == 4210
-    assert (lake["first_village"], lake["village_distance_km"]) == ("Badswat", 4.2)
+    assert lake["first_village"] == "Badswat"
+    assert lake["village_distance_km"] == pytest.approx(4.2)
     assert lake["is_sample"] is True
 
 

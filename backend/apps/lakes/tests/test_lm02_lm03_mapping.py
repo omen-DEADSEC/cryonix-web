@@ -67,7 +67,8 @@ def test_mapping_never_changes_the_level_or_the_past_maximum(fake_source, ghizer
     map_image(add_image(ghizer, "S2", at(12, 20)))
 
     badswat.refresh_from_db()
-    assert (badswat.level, badswat.past_max_ha) == ("watch", 16.7)
+    assert badswat.level == "watch"
+    assert badswat.past_max_ha == pytest.approx(16.7)
 
 
 # ---------- LM-02: the same ID over time ----------
