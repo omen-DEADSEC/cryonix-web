@@ -3,7 +3,7 @@ from django.contrib import admin
 from apps.audit.admin_log import AuditedAdminMixin
 from apps.audit.models import AuditEntry
 
-from .models import FetchRun, Lake, LakeNote, SatelliteImage
+from .models import FetchRun, Lake, LakeFlag, LakeNote, SatelliteImage, WeatherCheck
 
 
 class LakeNoteInline(admin.TabularInline):
@@ -18,7 +18,32 @@ class LakeAdmin(AuditedAdminMixin, admin.ModelAdmin):
     list_filter = ["valley", "level"]
     search_fields = ["code", "name"]
     exclude = ["location"]
+    # The level changes only when an officer confirms a flag, or with the weather (LM-07, LM-08)
+    readonly_fields = ["level", "hazard_score", "hazard_rank"]
     inlines = [LakeNoteInline]
+
+
+class ReadOnlyAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(LakeFlag)
+class LakeFlagAdmin(ReadOnlyAdmin):
+    list_display = ["lake", "reason", "suggested_level", "status", "opened_at", "decided_by_name"]
+    list_filter = ["status", "reason"]
+
+
+@admin.register(WeatherCheck)
+class WeatherCheckAdmin(ReadOnlyAdmin):
+    list_display = ["lake", "day", "is_dangerous", "source", "error"]
+    list_filter = ["is_dangerous"]
 
 
 @admin.register(SatelliteImage)

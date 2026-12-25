@@ -14,6 +14,9 @@ import { useValley } from '../../dashboard/hooks'
 const NUMBER_FIELDS = [
   'advisory_growth_percent',
   'watch_growth_percent',
+  'heat_above_normal_c',
+  'heat_days',
+  'heavy_rain_mm',
   'shelter_filling_percent',
   'node_report_minutes',
   'node_silent_after_missed',
@@ -174,6 +177,15 @@ export default function SettingsPage() {
               />
               Watch only when growth and a heat wave or heavy rain occur together
             </label>
+            <div className="form-row form-row--three">
+              {numberField('heat_above_normal_c', 'Heat: above normal (°C)')}
+              {numberField('heat_days', 'Heat: days in a row')}
+              {numberField(
+                'heavy_rain_mm',
+                'Heavy rain: from (mm a day)',
+                'Empty: rain does not count',
+              )}
+            </div>
             {numberField(
               'shelter_filling_percent',
               'Shelter is marked "filling" at (% of capacity)',

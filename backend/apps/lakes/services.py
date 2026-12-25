@@ -5,6 +5,7 @@
 
 import json
 from collections import Counter
+from dataclasses import asdict
 from datetime import timedelta
 
 from django.conf import settings
@@ -13,6 +14,8 @@ from django.utils import timezone
 
 from apps.system_settings.services import load_settings
 
+from .agreement import needs_review
+from .hazard import hazard_factors
 from .models import FetchRun, Lake, LakeMeasurement, SatelliteImage
 
 GROWTH_DAYS = 30
@@ -28,7 +31,9 @@ def percent_change(new, old):
 
 
 def _measurements():
-    return LakeMeasurement.objects.select_related("image").defer("outline", "image__clouds")
+    return LakeMeasurement.objects.select_related("image").defer(
+        "outline", "uncertain", "image__clouds"
+    )
 
 
 def _lakes():
@@ -92,6 +97,9 @@ def _row(lake, lakes_in_valley, newest_pass):
         "past_max_ha": lake.past_max_ha,
         "area_change_percent": percent_change(newest.area_ha, lake.past_max_ha),
         "growth_30_days_percent": _growth_30_days(lake.recent),
+        "agreement_percent": newest.agreement_percent,
+        "needs_review": needs_review(newest.agreement_percent),
+        "hazard_score": lake.hazard_score,
         "hazard_rank": lake.hazard_rank,
         "lakes_in_valley": lakes_in_valley,
         "last_pass": timezone.localdate(passed_at),
@@ -111,25 +119,31 @@ def lake_rows(**filters):
     return [_row(lake, totals[lake.valley_id], newest_pass) for lake in lakes]
 
 
+def image_with_outline(result):
+    """The image of a result with the outline that was found in it, for the maps."""
+    return {
+        "scene_id": result.image.scene_id,
+        "acquired_at": result.image.acquired_at,
+        "sensor": result.image.sensor,
+        "sensor_name": result.image.get_sensor_display(),
+        "cloud_percent": result.image.cloud_percent,
+        "area_ha": result.area_ha,
+        "outline": json.loads(result.outline.geojson),
+        "agreement_percent": result.agreement_percent,
+        "uncertain": json.loads(result.uncertain.geojson) if result.uncertain else None,
+    }
+
+
 def _compare_images(code):
     newest = LakeMeasurement.objects.filter(lake__code=code).select_related("image")
-    return [
-        {
-            "scene_id": item.image.scene_id,
-            "acquired_at": item.image.acquired_at,
-            "sensor": item.image.sensor,
-            "sensor_name": item.image.get_sensor_display(),
-            "cloud_percent": item.image.cloud_percent,
-            "area_ha": item.area_ha,
-            "outline": json.loads(item.outline.geojson),
-        }
-        for item in newest[:COMPARE_IMAGES]
-    ]
+    return [image_with_outline(item) for item in newest[:COMPARE_IMAGES]]
 
 
 def lake_details(code):
-    """What the lake page adds to a row: history, images with outlines and the notes (LM-05)."""
+    """What the lake page adds to a row: history, images with outlines and the notes (LM-05),
+    and the factors behind the hazard score (LM-10)."""
     lake = Lake.objects.prefetch_related("notes").get(code=code)
+    history = list(_measurements().filter(lake=lake).order_by("image__acquired_at"))
     return {
         "elevation_m": lake.elevation_m,
         "first_village": lake.first_village,
@@ -140,9 +154,10 @@ def lake_details(code):
                 "area_ha": item.area_ha,
                 "sensor_name": item.image.get_sensor_display(),
             }
-            for item in _measurements().filter(lake=lake).order_by("image__acquired_at")
+            for item in history
         ],
         "images": _compare_images(code),
+        "hazard_factors": [asdict(f) for f in hazard_factors(lake, history[-1].area_ha)],
         "notes": [
             {
                 "subject": note.subject,

@@ -16,6 +16,9 @@ LABELS = {
     "advisory_growth_percent": (THRESHOLD, "Advisory", "%"),
     "watch_growth_percent": (THRESHOLD, "Watch", "%"),
     "watch_needs_weather_risk": (THRESHOLD, "Watch needs weather risk", ""),
+    "heat_above_normal_c": (THRESHOLD, "Heat wave above normal", " °C"),
+    "heat_days": (THRESHOLD, "Heat wave", " days"),
+    "heavy_rain_mm": (THRESHOLD, "Heavy rain", " mm"),
     "shelter_filling_percent": (THRESHOLD, "Shelter filling", "%"),
     "node_report_minutes": (INTERVAL, "Node report", " min"),
     "node_silent_after_missed": (INTERVAL, "Silent after missed reports", ""),
@@ -32,6 +35,8 @@ LABELS = {
 def _show(value, unit):
     if isinstance(value, bool):
         return "on" if value else "off"
+    if value is None:
+        return "not set"
     return f"{value}{unit}"
 
 

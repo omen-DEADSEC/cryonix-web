@@ -1,4 +1,5 @@
-"""The daily job: look for new images, download them, map the lakes (LM-01, LM-02).
+"""The daily job: look for new images, download them, map the lakes (LM-01, LM-02), then flag
+lakes for review and rank them by danger (LM-06, LM-10).
 
 Run by `manage.py fetch_satellite_images`. On AWS a Kubernetes CronJob starts it every hour
 with `--if-due` (infra/k8s/overlays/production/fetch-images-cronjob.yaml), and it works as
@@ -16,6 +17,8 @@ from django.utils import timezone
 from apps.places.models import Valley
 from apps.system_settings.services import load_settings
 
+from .flags import flag_lakes
+from .hazard import rank_valley
 from .mapping import images_to_map, map_image
 from .models import FetchRun, SatelliteImage
 from .source import SourceError, get_source
@@ -102,6 +105,16 @@ def _map_all(run):
             run.problems.append(f"{image.scene_id}: lakes not mapped yet. {reason}")
 
 
+def _judge_all(run, now):
+    """Flags and ranks from the newest results. A lake is flagged here, never raised."""
+    try:
+        flag_lakes(now)
+        for valley in Valley.objects.filter(is_pilot=True):
+            rank_valley(valley)
+    except Exception as error:  # the images are saved; the next run judges them again
+        run.problems.append(f"Lakes not checked for changes yet. {_reason(error, 'Flags')}")
+
+
 def is_due(now=None):
     """Whether the time set in Settings, "Satellite check every (hours)", has passed since the
     last run that ended. The job starts every hour, so a few minutes early is on time."""
@@ -119,6 +132,7 @@ def fetch_images(now=None):
         _search_all(run, now)
         _download_all(run)
         _map_all(run)
+        _judge_all(run, now)
     except Exception as error:
         run.problems.append(f"The run stopped early. {_reason(error, 'Satellite job')}")
         raise
