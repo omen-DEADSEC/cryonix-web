@@ -9,7 +9,7 @@ def pipelines = [
     [name: 'cryonix-ci', script: 'Jenkinsfile', ref: 'refs/heads/develop',
      description: 'CI: every branch except staging, main, deploy/production. Checks, tests, scans, builds; no push, no deploy.',
      filterText: '$ref $pusher',
-     filter: '^refs/heads/(?!(staging|main|deploy/production)$)\\S+ omen-DEADSEC$'],
+     filter: '^refs/heads/(?!(staging|main|deploy/production) )\\S+ omen-DEADSEC$'],
     [name: 'cryonix-staging', script: 'jenkins/Jenkinsfile.staging', ref: 'refs/heads/staging',
      description: 'Staging: full checks, staging images, deploy to cryonix-staging, tests, your decision, clean-up.',
      filterText: '$ref $pusher',
