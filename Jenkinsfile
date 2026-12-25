@@ -32,7 +32,7 @@ pipeline {
             tokenCredentialId: 'github-webhook-token',
             causeString: 'GitHub push to $ref by $pusher',
             regexpFilterText: '$ref $pusher',
-            regexpFilterExpression: '^refs/heads/(?!(staging|main|deploy/production)$)\\S+ omen-DEADSEC$',
+            regexpFilterExpression: '^refs/heads/(?!(staging|main|deploy/production) )\\S+ omen-DEADSEC$',
             printContributedVariables: false,
             printPostContent: false
         )
