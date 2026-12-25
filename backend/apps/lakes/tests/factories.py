@@ -1,12 +1,14 @@
-"""Small helpers for the lake tests: a moment in time, an image and a water outline."""
+"""Small helpers for the lake tests: a moment in time, an image, an outline, a forecast."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.contrib.gis.geos import MultiPolygon, Point
 from django.utils import timezone
 
-from apps.lakes.models import SatelliteImage
-from apps.lakes.source import Scene
+from apps.lakes.models import LakeMeasurement, SatelliteImage
+from apps.lakes.source import Scene, Water
+from apps.lakes.weather import Forecast, WeatherError
+from apps.system_settings.services import load_settings
 
 METRES_PER_DEGREE = 111_320
 
@@ -54,4 +56,62 @@ class FakeSource:
             raise self.download_error
 
     def outlines(self, image):
-        return self.found
+        return [item if isinstance(item, Water) else Water(item) for item in self.found]
+
+
+def measure(lake, taken, area_ha, agreement_percent=None):
+    """A new result of a lake with this area; its outline does not matter to the rules."""
+    image = add_image(lake.valley, "S2", taken)
+    return LakeMeasurement.objects.create(
+        lake=lake,
+        image=image,
+        outline=MultiPolygon(water(lake.location.x, lake.location.y), srid=4326),
+        area_ha=area_ha,
+        agreement_percent=agreement_percent,
+    )
+
+
+def weather_days(above_normal, freezing_level_m=5200, rain_mm=0, start=None):
+    """One day for each number: how many degrees it is above the normal of 10 °C."""
+    start = start or timezone.localdate()
+    return [
+        {
+            "date": (start + timedelta(days=number)).isoformat(),
+            "max_temp_c": 10 + degrees,
+            "freezing_level_m": freezing_level_m,
+            "rain_mm": rain_mm,
+        }
+        for number, degrees in enumerate(above_normal)
+    ]
+
+
+CALM = weather_days([0] * 7)
+HEAT_WAVE = weather_days([1, 6, 7, 5, 1, 0, 0])
+
+
+class FakeWeather:
+    """Stands in for Open-Meteo. The normal temperature is 10 °C on every day of the year."""
+
+    def __init__(self, days=None):
+        self.days = days or CALM
+        self.fails = False
+        self.normals_read = 0
+
+    def forecast(self, lake):
+        if self.fails:
+            raise WeatherError("No answer.")
+        return Forecast(days=self.days, elevation_m=lake.elevation_m, source="Test")
+
+    def normals(self, lake):
+        self.normals_read += 1
+        first = datetime(2024, 1, 1)
+        year = [first + timedelta(days=number) for number in range(366)]
+        return 2016, 2025, {f"{day:%m-%d}": 10.0 for day in year}
+
+
+def change_settings(**values):
+    """Save other limits, as the Settings page does."""
+    limits = load_settings()
+    for name, value in values.items():
+        setattr(limits, name, value)
+    limits.save()

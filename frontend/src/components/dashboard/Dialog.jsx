@@ -1,13 +1,14 @@
 import PropTypes from 'prop-types'
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 
 import { CloseIcon } from '../icons'
 
 // Modal dialog on the native <dialog> element: focus is kept inside, Escape closes it.
-export default function Dialog({ title, onClose, children }) {
+// It opens before the content starts, so a map inside knows its size. `wide` is for a map.
+export default function Dialog({ title, onClose, wide = false, children }) {
   const dialog = useRef(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = dialog.current
     element?.showModal?.()
     return () => element?.close?.()
@@ -16,7 +17,7 @@ export default function Dialog({ title, onClose, children }) {
   return (
     <dialog
       ref={dialog}
-      className="dialog"
+      className={`dialog ${wide ? 'dialog--wide' : ''}`}
       aria-labelledby="dialog-title"
       onCancel={(event) => {
         event.preventDefault()
@@ -39,5 +40,6 @@ export default function Dialog({ title, onClose, children }) {
 Dialog.propTypes = {
   title: PropTypes.string.isRequired,
   onClose: PropTypes.func.isRequired,
+  wide: PropTypes.bool,
   children: PropTypes.node.isRequired,
 }

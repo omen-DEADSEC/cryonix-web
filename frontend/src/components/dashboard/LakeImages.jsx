@@ -4,6 +4,8 @@ import { lazy, Suspense, useState } from 'react'
 import { areaKm2, signedPercent, whenText } from '../../dashboard/format'
 import SelectField from '../SelectField'
 
+import NeedsReviewBadge from './NeedsReviewBadge'
+
 // The map library is large, so it loads only on pages that show a map.
 const OutlineMap = lazy(() => import('./OutlineMap'))
 
@@ -26,11 +28,14 @@ const imageShape = PropTypes.shape({
   cloud_percent: PropTypes.number,
   area_ha: PropTypes.number.isRequired,
   outline: PropTypes.object.isRequired,
+  agreement_percent: PropTypes.number,
+  uncertain: PropTypes.object,
 })
 
 const imageText = (image) => `${image.sensor_name}, ${whenText(image.acquired_at)}`
 
-function LakeOutline({ image, other, view }) {
+/** The outline of one image on a map. The uncertain parts are left out when two are compared. */
+export function LakeOutline({ image, other, view }) {
   return (
     <Suspense
       fallback={<div className="valley-map outline-map valley-map--loading">Loading map…</div>}
@@ -38,6 +43,7 @@ function LakeOutline({ image, other, view }) {
       <OutlineMap
         outline={image.outline}
         other={other?.outline}
+        uncertain={other ? undefined : (image.uncertain ?? undefined)}
         view={view}
         label={`Lake outline, ${imageText(image)}`}
       />
@@ -51,7 +57,25 @@ LakeOutline.propTypes = {
   view: PropTypes.oneOf(['satellite', 'map']).isRequired,
 }
 
-function Credit({ view, isSample }) {
+/** LM-09: how far the models agree, and what the orange parts on the map mean. */
+export function OutlineKey({ image, needsReview }) {
+  if (image.agreement_percent == null) return null
+  return (
+    <div className="outline-key">
+      <span>Model agreement {image.agreement_percent}%</span>
+      {needsReview && <NeedsReviewBadge />}
+      {image.uncertain && (
+        <span className="outline-key__uncertain">
+          Uncertain part: only some models call it water
+        </span>
+      )}
+    </div>
+  )
+}
+
+OutlineKey.propTypes = { image: imageShape.isRequired, needsReview: PropTypes.bool.isRequired }
+
+export function Credit({ view, isSample }) {
   return (
     <p className="map-credit">
       {isSample && `${SAMPLE_NOTE} `}
@@ -63,7 +87,7 @@ function Credit({ view, isSample }) {
 Credit.propTypes = { view: PropTypes.string.isRequired, isSample: PropTypes.bool.isRequired }
 
 /** Figma W05, "Latest image and outline", with the Map / Satellite switch. */
-export function LatestImage({ image, isSample }) {
+export function LatestImage({ image, needsReview, isSample }) {
   const [view, setView] = useState('satellite')
   return (
     <section className="card" aria-labelledby="latest-title">
@@ -90,12 +114,17 @@ export function LatestImage({ image, isSample }) {
         {imageText(image)}
         {image.cloud_percent !== null && ` · ${image.cloud_percent}% cloud in the image`}
       </p>
+      <OutlineKey image={image} needsReview={needsReview} />
       <Credit view={view} isSample={isSample} />
     </section>
   )
 }
 
-LatestImage.propTypes = { image: imageShape.isRequired, isSample: PropTypes.bool.isRequired }
+LatestImage.propTypes = {
+  image: imageShape.isRequired,
+  needsReview: PropTypes.bool.isRequired,
+  isSample: PropTypes.bool.isRequired,
+}
 
 function Side({ title, images, image, other, onChoose }) {
   return (
