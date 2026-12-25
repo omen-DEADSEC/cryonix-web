@@ -13,7 +13,8 @@ db="${id}-db"
 image="cryonix-ci/backend-test:${id}"
 
 cleanup() {
-  docker rm -f "$db" >/dev/null 2>&1 || true
+  # -v: also the database's data volume, otherwise every run leaves one on the server's disk
+  docker rm -f -v "$db" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
   docker image rm "$image" >/dev/null 2>&1 || true
 }
@@ -27,14 +28,17 @@ docker network create "$network" >/dev/null
 docker run -d --name "$db" --network "$network" \
   -e POSTGRES_DB=cryonix -e POSTGRES_USER=cryonix -e POSTGRES_PASSWORD=ci-only \
   "$POSTGIS_IMAGE" >/dev/null
+# Asked over TCP on purpose: while the image sets itself up it runs a first server that answers
+# only on the local socket and then restarts. Only the final server answers on 127.0.0.1.
+database_ready() { docker exec "$db" pg_isready -h 127.0.0.1 -U cryonix -d cryonix >/dev/null 2>&1; }
 for _ in $(seq 1 60); do
-  if docker exec "$db" pg_isready -U cryonix -d cryonix >/dev/null 2>&1; then break; fi
+  if database_ready; then break; fi
   sleep 2
 done
-docker exec "$db" pg_isready -U cryonix -d cryonix >/dev/null || die "PostGIS did not start"
-# The image's init scripts restart the server once; wait until it is up again
-sleep 5
-docker exec "$db" pg_isready -U cryonix -d cryonix >/dev/null || sleep 5
+if ! database_ready; then
+  docker logs --tail 30 "$db" >&2 || true
+  die "PostGIS did not start (its last messages are above)"
+fi
 
 run_in_image() {
   docker run --rm --network "$network" \
