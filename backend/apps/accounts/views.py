@@ -27,6 +27,7 @@ from apps.audit.models import AuditEntry
 from apps.audit.services import record
 
 from . import services
+from .authentication import renew_sign_in, start_sign_in
 from .consent import CONSENT_TEXT, CONSENT_VERSION
 from .serializers import (
     AccountRequestSerializer,
@@ -49,7 +50,7 @@ class PublicAPIView(APIView):
 
 
 def _signed_in_response(user, status_code=status.HTTP_200_OK):
-    token, _created = Token.objects.get_or_create(user=user)
+    token = start_sign_in(user)
     return Response({"token": token.key, "user": UserSerializer(user).data}, status=status_code)
 
 
@@ -184,7 +185,8 @@ class MeView(APIView):
 
 
 class ChangePasswordView(APIView):
-    """AC-11: the current password is checked first; the user stays signed in."""
+    """AC-11: the current password is checked first. Every other device is signed out; this one
+    stays signed in with the new token of the answer."""
 
     permission_classes = [IsAuthenticated]
 
@@ -194,7 +196,8 @@ class ChangePasswordView(APIView):
         request.user.set_password(form.validated_data["new_password"])
         request.user.save(update_fields=["password"])
         record(request.user, AuditEntry.Category.USERS, "Changed own password", request.user.email)
-        return Response({"detail": "Your password is changed."})
+        token = renew_sign_in(request.user)
+        return Response({"detail": "Your password is changed.", "token": token.key})
 
 
 # ---------- AC-05 ----------

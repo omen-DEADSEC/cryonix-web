@@ -178,3 +178,18 @@ def test_api_has_no_way_to_edit(client_for, admin_user, officer):
 
     assert client.put(URL, {"id": entry.pk}).status_code == 405
     assert client.delete(URL).status_code == 405
+
+
+def test_exported_names_cannot_run_as_formulas(client_for, admin_user, officer):
+    record(officer, AuditEntry.Category.USERS, "Rejected account request", '=HYPERLINK("x")')
+
+    text = client_for(admin_user).get(reverse("audit:export")).content.decode()
+
+    assert "\"'=HYPERLINK(" in text
+
+
+def test_a_text_that_is_too_long_is_cut_not_refused(officer):
+    entry = record(officer, AuditEntry.Category.USERS, "Test", "x" * 300)
+
+    assert len(entry.target) == 200
+    assert entry.target.endswith("…")

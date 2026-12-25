@@ -1,6 +1,7 @@
 """Settings shared by every environment. Values come from environment variables (.env)."""
 
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import environ
 
@@ -49,6 +50,7 @@ LOCAL_APPS = [
     # Dashboard stories DR-03 to DR-06
     "apps.audit",
     "apps.system_settings",
+    "apps.lakes",
     "apps.monitoring",
     "apps.notifications",
     "apps.reports",
@@ -126,14 +128,17 @@ MEDIA_ROOT = BASE_DIR / "media"
 # ---------- Django REST Framework ----------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.TokenAuthentication",
+        "apps.accounts.authentication.ExpiringTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
     # Limits for the public forms, per IP address (views set throttle_scope)
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_CLASSES": ["apps.core.throttling.SharedScopedRateThrottle"],
+    # One proxy (the Gateway) sits in front of Django. Only the address that it adds counts;
+    # addresses that the visitor writes in X-Forwarded-For are ignored.
+    "NUM_PROXIES": 1,
     "DEFAULT_THROTTLE_RATES": {
         "account_request": env("THROTTLE_ACCOUNT_REQUEST", default="5/hour"),
         "phone_code": env("THROTTLE_PHONE_CODE", default="10/hour"),
@@ -142,7 +147,22 @@ REST_FRAMEWORK = {
     },
 }
 
+# ---------- Cache: counts of the request limits, shared by all backend pods ----------
+# Redis database 1 (Celery uses 0). Without REDIS_URL each process counts on its own.
+if env("REDIS_URL", default=""):
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": urlsplit(env("REDIS_URL"))._replace(path="/1").geturl(),
+            "OPTIONS": {"socket_connect_timeout": 2, "socket_timeout": 2},
+        }
+    }
+
 # ---------- Accounts (AC-02 to AC-05) ----------
+# The Django admin uses the same lock after wrong passwords as the dashboard
+AUTHENTICATION_BACKENDS = ["apps.accounts.authentication.LockingBackend"]
+# A sign-in ends after this many days, counted from the last time the password was entered
+SIGN_IN_DAYS = 30
 # AC-04: wrong passwords in a row before the account is locked, and for how long
 SIGN_IN_MAX_ATTEMPTS = 5
 SIGN_IN_LOCK_MINUTES = 15
@@ -191,6 +211,7 @@ _smtp_options = {
     "password": _email.get("EMAIL_HOST_PASSWORD", ""),
     "use_tls": _email.get("EMAIL_USE_TLS", False),
     "use_ssl": _email.get("EMAIL_USE_SSL", False),
+    "timeout": 10,
 }
 MAILERS = {
     "default": {
@@ -219,6 +240,16 @@ CELERY_TIMEZONE = TIME_ZONE
 
 # ---------- Other services ----------
 MODEL_SERVICE_URL = env("MODEL_SERVICE_URL", default="http://localhost:8001")
+
+# ---------- Satellite images and lakes (LM-01 to LM-03) ----------
+# Module that delivers images and lake outlines (see apps/lakes/source.py). Sample data until
+# the model is trained.
+LAKE_DATA_SOURCE = "apps.lakes.sample_source"
+LAKE_MIN_AREA_HA = 1  # 0.01 km2; smaller water bodies are left out
+LAKE_CLOUD_LIMIT = 0.2  # a lake with this share under cloud counts as hidden
+LAKE_RADAR_WINDOW_DAYS = 3  # a radar image this close in time stands in for a cloudy one
+IMAGE_SEARCH_OVERLAP_DAYS = 7  # look back, because some images are published late
+IMAGE_MAX_ATTEMPTS = 5  # then a download is given up and shown as failed
 
 # ---------- Logging: everything to stdout, so Docker and Kubernetes collect it ----------
 LOGGING = {

@@ -28,7 +28,7 @@ const CHANNELS = [
   {
     field: 'lora_enabled',
     label: 'LoRa mesh to loudspeakers',
-    detail: 'Sirens and mosque speakers',
+    detail: 'Loudspeakers of mosques and jamatkhanas',
   },
   { field: 'app_enabled', label: 'Mobile app', detail: 'Push notifications' },
   {

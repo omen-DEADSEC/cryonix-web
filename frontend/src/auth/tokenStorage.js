@@ -20,6 +20,12 @@ export function saveToken(token, keepSignedIn) {
   safely(() => storage.setItem(KEY, token))
 }
 
+/** A new token in the place of the old one (after a password change). */
+export function replaceToken(token) {
+  const kept = safely(() => window.localStorage.getItem(KEY)) !== null
+  saveToken(token, kept)
+}
+
 export function clearToken() {
   safely(() => window.localStorage.removeItem(KEY))
   safely(() => window.sessionStorage.removeItem(KEY))

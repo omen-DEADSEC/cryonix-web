@@ -143,7 +143,7 @@ function Routes() {
 
 function Alert() {
   return (
-    <svg {...frame} aria-label="An approved alert going out by phone, radio siren and volunteers">
+    <svg {...frame} aria-label="An approved alert going out by phone, village radio and app">
       <rect width="320" height="200" rx="12" fill="#0c2a44" />
       <g transform="translate(160 100)">
         {[30, 55, 80].map((r, i) => (
@@ -172,8 +172,8 @@ function Alert() {
       </g>
       {[
         [40, 40, 'Phones'],
-        [228, 40, 'Sirens'],
-        [130, 178, 'Volunteers'],
+        [228, 40, 'Village radio'],
+        [118, 178, 'Cryonix app'],
       ].map(([x, y, label]) => (
         <text key={label} x={x} y={y} fill="#cfe8fa" fontSize="13" fontFamily="Inter, sans-serif">
           {label}

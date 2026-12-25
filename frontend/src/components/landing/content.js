@@ -173,20 +173,20 @@ export const CHANNELS = [
   {
     key: 'mobile',
     title: 'Phones',
-    text: 'SMS, voice calls and the Cryonix app with an offline map and route card.',
+    text: 'Voice calls and cell broadcast to every phone in the village.',
     needsNetwork: true,
   },
   {
     key: 'radio',
     title: 'Village radio',
-    text: 'A long-range LoRa radio network sets off sirens and mosque speakers. It needs no mobile signal.',
+    text: 'A long-range LoRa radio network brings the alert to the loudspeakers of mosques and jamatkhanas. It needs no mobile signal.',
     needsNetwork: false,
   },
   {
-    key: 'people',
-    title: 'Volunteers',
-    text: 'Village volunteers and committees go door to door, with printed route cards for every household.',
-    needsNetwork: false,
+    key: 'app',
+    title: 'Cryonix app',
+    text: 'Push alerts with the way to safety. The map and the route of the household stay on the phone without internet.',
+    needsNetwork: true,
   },
 ]
 
@@ -197,7 +197,7 @@ export const AUDIENCES = [
   },
   {
     title: 'Organisations',
-    text: 'Partners such as AKAH plan shelters, stockpiles and volunteer work for the valleys they serve.',
+    text: 'Partners such as AKAH plan shelters and evacuation for the valleys they serve.',
   },
   {
     title: 'Communities',
@@ -216,7 +216,7 @@ export const FAQS = [
   },
   {
     q: 'Does it work without mobile signal or internet?',
-    a: 'Yes, for alerts. Besides phones, alerts go through a village radio network that sets off sirens and mosque speakers, and through volunteers. The app keeps the household’s route and map offline.',
+    a: 'Yes, for alerts. Besides phones, alerts go through a village radio network to the loudspeakers of mosques and jamatkhanas. The app keeps the household’s route and map offline.',
   },
   {
     q: 'Where does the satellite data come from?',

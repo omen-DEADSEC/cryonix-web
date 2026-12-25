@@ -11,6 +11,7 @@ resources:
 - pdb.yaml
 - smoke-test-job.yaml
 - backup-cronjob.yaml
+- fetch-images-cronjob.yaml
 
 labels:
 - pairs:
@@ -29,17 +30,17 @@ configMapGenerator:
 images:
 - name: cryonix-backend
   newName: docker.io/kernelsystems/cryonix-images
-  newTag: backend-b08bbb8
+  newTag: backend-aa6fb64
 - name: cryonix-frontend
   newName: docker.io/kernelsystems/cryonix-images
-  newTag: frontend-b08bbb8
+  newTag: frontend-aa6fb64
 - name: cryonix-model-service
   newName: docker.io/kernelsystems/cryonix-images
-  newTag: model-b08bbb8
+  newTag: model-aa6fb64
 
   # The database always runs on the master: the master keeps its disk across power-off/power-on,
   # while workers are replaced, so the database disk never has to move between servers
-  # The backup job may read the database
+  # The backup job and the daily satellite job may use the database
   # Always at least two copies of the parts users touch, so one can restart without downtime
 patches:
 - patch: |-
@@ -53,7 +54,7 @@ patches:
 - patch: |-
     - op: replace
       path: /spec/ingress/0/from/0/podSelector/matchExpressions/0/values
-      value: [backend, migrate, postgis-backup]
+      value: [backend, migrate, postgis-backup, fetch-images]
   target:
     kind: NetworkPolicy
     name: postgis-access

@@ -3,6 +3,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import PropTypes from 'prop-types'
 import { useEffect, useRef, useState } from 'react'
 
+import { areaKm2, dayText, LEVEL_LABELS } from '../../dashboard/format'
+import { placeLabels } from '../../utils/mapLabels'
 import { createSentinelMap, maplibregl } from '../../utils/mapImagery'
 
 const IMAGERY_YEAR = '2024' // latest Sentinel-2 cloudless year
@@ -15,18 +17,42 @@ function markerClass(layer, point) {
   return point.online ? 'valley-marker--node' : 'valley-marker--silent'
 }
 
+// LM-04: the map shows ID, area and last update of a lake, and its level by colour and in the
+// spoken name. Pages that send no area (the overview) show the ID only.
+const lakeFacts = (point) =>
+  point.area_ha === undefined
+    ? null
+    : `${areaKm2(point.area_ha)} km² · ${dayText(point.last_pass_at)}`
+
+function lakeLabel(point) {
+  const label = document.createElement('span')
+  label.className = 'valley-marker__label'
+  label.textContent = point.code
+  const text = lakeFacts(point)
+  if (text) {
+    const facts = document.createElement('span')
+    facts.className = 'valley-marker__facts'
+    facts.textContent = text
+    label.append(facts)
+  }
+  return label
+}
+
+function markerName(layer, point) {
+  const name = point.code ? `${point.code} · ${point.name}` : point.name
+  if (layer !== 'lakes') return name
+  return [name, LEVEL_LABELS[point.level], lakeFacts(point)].filter(Boolean).join(', ')
+}
+
 function markerElement(layer, point, onOpen) {
   const element = document.createElement('button')
   element.type = 'button'
   element.className = `valley-marker ${markerClass(layer, point)}`
-  const name = point.code ? `${point.code} · ${point.name}` : point.name
+  const name = markerName(layer, point)
   element.setAttribute('aria-label', `${LAYER_LABELS[layer]} ${name}`)
   element.title = name
   if (layer === 'lakes') {
-    const label = document.createElement('span')
-    label.className = 'valley-marker__label'
-    label.textContent = point.code
-    element.append(label)
+    element.append(lakeLabel(point))
   }
   element.addEventListener('click', () => onOpen(layer, point))
   return element
@@ -51,6 +77,8 @@ export default function ValleyMap({ points, layers, onOpen }) {
       zoom: 8,
       onImagery: (ok) => setFailed(!ok),
     })
+    instance.on('zoomend', () => placeLabels(instance, markers.current))
+    instance.on('resize', () => placeLabels(instance, markers.current))
     map.current = instance
     return () => {
       instance.remove()
@@ -65,9 +93,10 @@ export default function ValleyMap({ points, layers, onOpen }) {
     markers.current.forEach((marker) => marker.remove())
     markers.current = []
     const bounds = new maplibregl.LngLatBounds()
+    const everyPoint = Object.values(points).flat()
+    everyPoint.forEach((point) => bounds.extend([point.lng, point.lat]))
     Object.entries(points).forEach(([layer, items]) => {
       items.forEach((point) => {
-        bounds.extend([point.lng, point.lat])
         if (!layers.includes(layer)) return
         const element = markerElement(layer, point, (...args) => openRef.current(...args))
         markers.current.push(
@@ -76,6 +105,7 @@ export default function ValleyMap({ points, layers, onOpen }) {
       })
     })
     if (!bounds.isEmpty()) instance.fitBounds(bounds, { padding: 60, maxZoom: 11, duration: 0 })
+    placeLabels(instance, markers.current)
   }, [points, layers])
 
   return (

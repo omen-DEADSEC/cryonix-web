@@ -10,6 +10,7 @@ import AlertsPage from './pages/dashboard/AlertsPage'
 import AuditLogPage from './pages/dashboard/AuditLogPage'
 import ExposurePage from './pages/dashboard/ExposurePage'
 import ItemDetailPage from './pages/dashboard/ItemDetailPage'
+import LakePage from './pages/dashboard/LakePage'
 import LakesPage from './pages/dashboard/LakesPage'
 import LaterPage from './pages/dashboard/LaterPage'
 import NetworkPage from './pages/dashboard/NetworkPage'
@@ -72,12 +73,12 @@ export default function App() {
         <Route path="/reports" element={allowed(ACTIONS.downloadReports, <ReportsPage />)} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/lakes" element={allowed(ACTIONS.viewLakes, <LakesPage />)} />
-        <Route path="/lakes/:code" element={<ItemDetailPage kind="lake" />} />
+        <Route path="/lakes/:code" element={allowed(ACTIONS.viewLakes, <LakePage />)} />
         <Route path="/alerts" element={allowed(ACTIONS.viewLakes, <AlertsPage />)} />
         <Route path="/exposure" element={allowed(ACTIONS.viewExposure, <ExposurePage />)} />
         <Route path="/shelters" element={allowed(ACTIONS.manageShelters, <SheltersPage />)} />
         <Route path="/network" element={allowed(ACTIONS.viewNetwork, <NetworkPage />)} />
-        <Route path="/network/:code" element={<ItemDetailPage kind="node" />} />
+        <Route path="/network/:code" element={allowed(ACTIONS.viewNetwork, <ItemDetailPage />)} />
         <Route path="/settings" element={allowed(ACTIONS.changeSettings, <SettingsPage />)} />
         <Route path="/audit-log" element={allowed(ACTIONS.viewAuditLog, <AuditLogPage />)} />
         <Route path="/users" element={allowed(ACTIONS.manageUsers, <UsersPage />)} />
