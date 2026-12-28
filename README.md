@@ -168,4 +168,4 @@ The API of the app is described in [docs/community-api.md](docs/community-api.md
 - **`failed to connect to the docker API`** – Docker Desktop is not running. Start it and wait for "Engine running".
 - **Port already in use (5432, 8000…)** – another PostgreSQL or server is running on Windows. Stop it, or change the left port number in `docker-compose.yml`.
 - **Health check shows database error** – wait until the `db` container is healthy, then run `migrate`.
-- **Changes in `requirements` not picked up** – `docker compose up --build`.
+- ***Changes in `requirements` not picked up*** – `docker compose up --build`.
