@@ -10,7 +10,8 @@ from .serializers import ValleySerializer, VillageSerializer
 
 
 class VillageListView(ListAPIView):
-    """Villages a community member can choose at sign-up (AC-03). Public."""
+    """Villages a community member can choose at sign-up (AC-03) and at the first start of the
+    app (CA-01). Public."""
 
     permission_classes = [AllowAny]
     authentication_classes = []

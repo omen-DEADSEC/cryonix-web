@@ -54,6 +54,7 @@ LOCAL_APPS = [
     "apps.monitoring",
     "apps.notifications",
     "apps.reports",
+    "apps.community",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -144,6 +145,8 @@ REST_FRAMEWORK = {
         "phone_code": env("THROTTLE_PHONE_CODE", default="10/hour"),
         "sign_in": env("THROTTLE_SIGN_IN", default="30/minute"),
         "password_reset": env("THROTTLE_PASSWORD_RESET", default="10/hour"),
+        # High on purpose: many phones of one mobile network share one address
+        "push_device": env("THROTTLE_PUSH_DEVICE", default="1000/hour"),
     },
 }
 
@@ -254,6 +257,10 @@ IMAGE_MAX_ATTEMPTS = 5  # then a download is given up and shown as failed
 
 # Module that delivers the weather forecast (see apps/lakes/weather.py)
 WEATHER_SOURCE = "apps.lakes.open_meteo"
+
+# ---------- Push alerts to the community app (CA-03) ----------
+# The key file (JSON) of a Firebase service account, as text. Empty = push is switched off.
+FIREBASE_CREDENTIALS = env("FIREBASE_CREDENTIALS", default="")
 
 # ---------- Logging: everything to stdout, so Docker and Kubernetes collect it ----------
 LOGGING = {

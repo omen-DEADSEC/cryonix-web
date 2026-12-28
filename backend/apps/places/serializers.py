@@ -4,11 +4,23 @@ from .models import Valley, Village
 
 
 class VillageSerializer(serializers.ModelSerializer):
+    """`lat` and `lng` let the phone find the nearest village itself (CA-01), so its own
+    position is never sent. They are None when the position is not known."""
+
     valley = serializers.CharField(source="valley.name")
+    district = serializers.CharField(source="valley.district")
+    lat = serializers.SerializerMethodField()
+    lng = serializers.SerializerMethodField()
 
     class Meta:
         model = Village
-        fields = ["id", "name", "valley"]
+        fields = ["id", "name", "valley", "district", "lat", "lng"]
+
+    def get_lat(self, village):
+        return village.location.y if village.location else None
+
+    def get_lng(self, village):
+        return village.location.x if village.location else None
 
 
 class PilotValleySerializer(serializers.ModelSerializer):
