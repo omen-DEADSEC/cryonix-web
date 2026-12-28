@@ -12,7 +12,7 @@ from apps.notifications.services import kinds_for_role
 from apps.places.models import Village
 
 from .consent import CONSENT_VERSION
-from .models import STAFF_ROLES, AccountRequest, User, phone_validator
+from .models import STAFF_ROLES, AccountRequest, Role, User, phone_validator
 from .roles import allowed_actions
 from .services import home_path_for
 
@@ -124,6 +124,7 @@ class UserSerializer(serializers.ModelSerializer):
     role_label = serializers.CharField(source="get_role_display", read_only=True)
     home_path = serializers.SerializerMethodField()
     village = serializers.StringRelatedField()
+    village_id = serializers.IntegerField(read_only=True, allow_null=True)
     organisation = serializers.StringRelatedField()
     # What this role may do (AC-09); the web app builds its menus from it
     permissions = serializers.SerializerMethodField()
@@ -141,6 +142,7 @@ class UserSerializer(serializers.ModelSerializer):
             "role_label",
             "home_path",
             "village",
+            "village_id",
             "theme",
             "email_notifications",
             "lake_notifications",
@@ -163,16 +165,21 @@ class UserSerializer(serializers.ModelSerializer):
 
 class ProfileSerializer(serializers.ModelSerializer):
     """What a signed-in user may change about themselves: name and phone (AC-11), theme
-    (DR-06), notification emails (DR-04) and each notification type (AC-11)."""
+    (DR-06), notification emails (DR-04) and each notification type (AC-11). Community members
+    also change their village (CA-01)."""
 
     full_name = serializers.CharField(max_length=150, required=False)
     phone = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    village = serializers.PrimaryKeyRelatedField(
+        queryset=Village.objects.filter(valley__is_pilot=True), required=False
+    )
 
     class Meta:
         model = User
         fields = [
             "full_name",
             "phone",
+            "village",
             "theme",
             "email_notifications",
             "lake_notifications",
@@ -184,6 +191,11 @@ class ProfileSerializer(serializers.ModelSerializer):
         if len(name) < 2:
             raise serializers.ValidationError("Write your name (at least 2 characters).")
         return name
+
+    def validate_village(self, value):
+        if self.instance.role != Role.COMMUNITY:
+            raise serializers.ValidationError("Only community members have a village.")
+        return value
 
     def validate_phone(self, value):
         if not value or not value.strip():
