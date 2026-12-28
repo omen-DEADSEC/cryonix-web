@@ -59,6 +59,11 @@ spec:
             - secretRef:
                 name: cryonix-email
                 optional: true
+            # FIREBASE_CREDENTIALS for push alerts to the app. Made by hand, never in Git
+            # (README, "Push alerts on AWS"). Without it push stays switched off.
+            - secretRef:
+                name: cryonix-firebase
+                optional: true
           # Probes send Host: localhost, which is always in DJANGO_ALLOWED_HOSTS
           readinessProbe:
             httpGet:

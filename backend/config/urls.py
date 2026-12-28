@@ -7,6 +7,8 @@ urlpatterns = [
     path("api/public/", include("apps.places.urls")),
     path("api/accounts/", include("apps.accounts.urls")),
     path("api/auth/", include("apps.accounts.auth_urls")),
+    # Community app, open to everybody (CA-01 to CA-05)
+    path("api/community/", include("apps.community.urls")),
     # Dashboard (signed-in staff)
     path("api/valleys/", include("apps.places.dashboard_urls")),
     path("api/monitoring/", include("apps.monitoring.urls")),

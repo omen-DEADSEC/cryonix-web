@@ -58,6 +58,10 @@ def all_alerts(valley_name):
     return [{**alert, "delivered_percent": delivered_percent(alert)} for alert in rows[::-1]]
 
 
+def get_alert(code):
+    return next((alert for alert in sample_data.ALERTS if alert["code"] == code), None)
+
+
 def channel_delivery(alert):
     """Average share of people reached on each channel over the alert's villages."""
     villages = alert["delivery"]
@@ -101,6 +105,11 @@ def shelter_status(shelter, filling_percent):
     return "open"
 
 
+def shelter_rows(valley_name):
+    """The shelters as they are stored, without their status."""
+    return _in_valley(sample_data.SHELTERS, valley_name)
+
+
 def shelters(valley_name, filling_percent):
     return [
         {
@@ -108,5 +117,5 @@ def shelters(valley_name, filling_percent):
             "free": max(shelter["capacity"] - shelter["inside_now"], 0),
             "status": shelter_status(shelter, filling_percent),
         }
-        for shelter in _in_valley(sample_data.SHELTERS, valley_name)
+        for shelter in shelter_rows(valley_name)
     ]
