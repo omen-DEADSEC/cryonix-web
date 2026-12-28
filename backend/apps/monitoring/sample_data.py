@@ -89,6 +89,7 @@ NODES = [
     },
 ]
 
+# `message` is what the villages received.
 # Delivery: share of people reached per channel, per village, for each alert sent.
 ALERTS = [
     {
@@ -97,6 +98,7 @@ ALERTS = [
         "valley": "Ghizer",
         "level": "watch",
         "sent_at": _at(date(2026, 12, 12), 10, 42),
+        "message": "Be ready to move. The lake above your village is higher than normal.",
         "lake": "L-001",
         "delivery": [
             {"village": "Badswat", "lora": 100, "app": 64, "cell": 91},
@@ -110,6 +112,7 @@ ALERTS = [
         "valley": "Ghizer",
         "level": "advisory",
         "sent_at": _at(date(2026, 11, 30), 15, 5),
+        "message": "The lake above your village is larger than before. Stay informed.",
         "lake": "L-002",
         "delivery": [
             {"village": "Immit", "lora": 100, "app": 55, "cell": 86},
@@ -121,6 +124,7 @@ ALERTS = [
         "valley": "Chitral",
         "level": "warning",
         "sent_at": _at(date(2026, 12, 13), 8, 20),
+        "message": "Move to your safe point now. Follow the marked path. Do not cross the river.",
         "lake": "L-004",
         "delivery": [
             {"village": "Golen", "lora": 100, "app": 47, "cell": 0},

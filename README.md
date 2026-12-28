@@ -119,6 +119,7 @@ pre-commit install
 | Fetch satellite images, map and flag the lakes, read the weather (on AWS it runs by itself, see Settings) | `docker compose exec backend python manage.py fetch_satellite_images` |
 | Read the weather forecast for the flagged lakes now | `docker compose exec backend python manage.py check_weather` |
 | Show a heat wave in winter (test data; the command above brings the real forecast back) | `docker compose exec backend python manage.py check_weather --test-heat-wave` |
+| Send a sample alert to the registered phones, marked as a test | `docker compose exec backend python manage.py send_test_push A-0012` |
 | Backend tests | `docker compose exec backend pytest` |
 | Model service tests | `docker compose exec model-service pytest` |
 | Python lint / format | `ruff check .` / `ruff format .` |
@@ -143,9 +144,28 @@ A special character in the user or password must be URL-encoded (`@` is `%40`). 
 values, delete the secret (`sudo kubectl -n cryonix-production delete secret cryonix-email`) and
 create it again.
 
+## Push alerts on AWS
+
+The community app gets push alerts through Firebase. Until the key is set, push is switched off:
+phones can register, but nothing is sent. To switch it on:
+
+1. In the [Firebase console](https://console.firebase.google.com) create the project and add the
+   Android app. Under *Project settings → Service accounts* create a new private key (JSON file).
+2. Copy the file to the k3s master, make the secret, and delete the file. It never goes into Git:
+
+```bash
+sudo kubectl -n cryonix-production create secret generic cryonix-firebase \
+  --from-file=FIREBASE_CREDENTIALS=firebase-key.json
+shred -u firebase-key.json
+sudo kubectl -n cryonix-production rollout restart deployment/backend
+sudo kubectl -n cryonix-production exec deploy/backend -- python manage.py send_test_push A-0012
+```
+
+The API of the app is described in [docs/community-api.md](docs/community-api.md).
+
 ## Troubleshooting
 
 - **`failed to connect to the docker API`** – Docker Desktop is not running. Start it and wait for "Engine running".
 - **Port already in use (5432, 8000…)** – another PostgreSQL or server is running on Windows. Stop it, or change the left port number in `docker-compose.yml`.
 - **Health check shows database error** – wait until the `db` container is healthy, then run `migrate`.
-- **Changes in `requirements` not picked up** – `docker compose up --build`.
+- ***Changes in `requirements` not picked up*** – `docker compose up --build`.
