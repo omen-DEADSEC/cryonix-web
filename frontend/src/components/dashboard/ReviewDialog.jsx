@@ -23,7 +23,7 @@ function ReviewFacts({ flag }) {
     ['Dates compared', `${dayText(flag.compared_from)} and ${dayText(flag.compared_to)}`],
     ['Area', areaText(flag)],
     ['Level now', LEVEL_LABELS[flag.level]],
-    ['Suggested level', LEVEL_LABELS[flag.suggested_level]],
+    ['Suggested level', LEVEL_LABELS[flag.confirmed_level]],
   ].filter(([, value]) => value)
   return (
     <dl className="fact-rows">
@@ -48,7 +48,7 @@ export default function ReviewDialog({ flag, decision, onClose, onDone }) {
   const confirms = decision === 'confirm'
   const { image } = flag
   const button = confirms
-    ? `Confirm ${LEVEL_LABELS[flag.suggested_level]}`
+    ? `Confirm ${LEVEL_LABELS[flag.confirmed_level]}`
     : `Reject and keep ${LEVEL_LABELS[flag.level]}`
 
   return (
@@ -102,7 +102,7 @@ const flagShape = PropTypes.shape({
   lake: PropTypes.string.isRequired,
   lake_name: PropTypes.string.isRequired,
   level: PropTypes.string.isRequired,
-  suggested_level: PropTypes.string.isRequired,
+  confirmed_level: PropTypes.string.isRequired,
   reason_name: PropTypes.string.isRequired,
   text: PropTypes.string.isRequired,
   compared_from: PropTypes.string.isRequired,

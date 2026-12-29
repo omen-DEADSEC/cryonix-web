@@ -35,13 +35,14 @@ function HeaderCell({ column, sort, onSort }) {
 }
 
 // Table of the detail pages (W04, W09, W12, W14, W17). Each column renders its own cell.
-export default function DataTable({ columns, rows, rowKey, caption }) {
+// With `cards` each row is a card on a phone, so that its buttons are on the screen.
+export default function DataTable({ columns, rows, rowKey, caption, cards = false }) {
   const [sort, setSort] = useState({ key: null, direction: 1 })
   const onSort = (key) =>
     setSort((current) => ({ key, direction: current.key === key ? -current.direction : 1 }))
 
   return (
-    <div className="table-card">
+    <div className={`table-card ${cards ? 'table-card--cards' : ''}`}>
       <table className="table">
         {caption && <caption className="visually-hidden">{caption}</caption>}
         <thead>
@@ -55,7 +56,11 @@ export default function DataTable({ columns, rows, rowKey, caption }) {
           {sortedRows(rows, columns, sort).map((row) => (
             <tr key={row[rowKey]}>
               {columns.map((column) => (
-                <td key={column.key} className={column.strong ? 'table__strong' : undefined}>
+                <td
+                  key={column.key}
+                  data-label={column.label}
+                  className={column.strong ? 'table__strong' : undefined}
+                >
                   {column.render ? column.render(row) : row[column.key]}
                 </td>
               ))}
@@ -86,4 +91,5 @@ DataTable.propTypes = {
   rows: PropTypes.arrayOf(PropTypes.object).isRequired,
   rowKey: PropTypes.string.isRequired,
   caption: PropTypes.string,
+  cards: PropTypes.bool,
 }

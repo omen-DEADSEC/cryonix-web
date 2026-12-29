@@ -4,6 +4,8 @@ Every number here is worked out from `services`, so it changes by itself when th
 is replaced by the real models in later sprints.
 """
 
+from apps.lakes.reviews import waiting_for_review
+
 from . import services
 from .sample_data import LEVELS
 
@@ -45,6 +47,21 @@ def _last_delivery(valley_name):
     }
 
 
+def _needs_attention(raised, lakes, waiting):
+    """Raised lakes, and lakes at Baseline that wait for an officer's review."""
+    calm = [lake for lake in lakes if lake["level"] == "baseline" and lake["code"] in waiting]
+    return [
+        {
+            "code": lake["code"],
+            "name": lake["name"],
+            "level": lake["level"],
+            "reason": f"Area {lake['area_change_percent']:+.1f}% against its past maximum",
+            "waits_for_review": waiting.get(lake["code"]),
+        }
+        for lake in [*raised, *calm]
+    ]
+
+
 def overview(valley_name, settings):
     lakes = services.lakes(valley_name)
     raised = sorted(
@@ -81,15 +98,7 @@ def overview(valley_name, settings):
             "online": sum(node["online"] for node in nodes),
             "silent": [node["code"] for node in nodes if not node["online"]],
         },
-        "needs_attention": [
-            {
-                "code": lake["code"],
-                "name": lake["name"],
-                "level": lake["level"],
-                "reason": f"Area {lake['area_change_percent']:+.1f}% against its past maximum",
-            }
-            for lake in raised
-        ],
+        "needs_attention": _needs_attention(raised, lakes, waiting_for_review(valley_name)),
         "last_delivery": _last_delivery(valley_name),
         "map": {
             "lakes": [

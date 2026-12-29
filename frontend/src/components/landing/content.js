@@ -123,7 +123,7 @@ export const STEPS = [
     short: 'Alerts',
     text: 'An authority officer reviews the situation and approves the alert; a second person confirms it. Cryonix then delivers it on three channels, so it reaches villages even when the mobile network is down.',
     points: [
-      'Watch, Warning and Evacuate levels',
+      'Advisory, Watch and Warning levels',
       'Two-person approval by the authorities',
       'Delivered on three independent channels',
     ],

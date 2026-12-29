@@ -13,6 +13,9 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.lakes.flags import flag_lakes
+from apps.lakes.models import Lake
+from apps.lakes.tests.factories import at, measure
 from apps.monitoring import services
 from apps.organisations.models import Organisation
 
@@ -52,7 +55,7 @@ def test_shelters_open_and_free_places(client_for, officer, ghizer):
     shelters = overview_of(client_for(officer), ghizer)["shelters"]
 
     # Tildas ridge is full; Immit is filling but still open
-    assert shelters == {"total": 4, "open": 3, "free": 336 + 10 + 900}
+    assert shelters == {"total": 6, "open": 5, "free": 336 + 10 + 900 + 250 + 800}
 
 
 def test_node_health(client_for, officer, ghizer):
@@ -71,6 +74,39 @@ def test_needs_attention_lists_raised_lakes_highest_first(client_for, officer, g
     assert rows[0]["reason"] == "Area +10.2% against its past maximum"
 
 
+def test_needs_attention_lists_lakes_that_wait_for_review(client_for, officer, ghizer):
+    tildas = Lake.objects.get(code="L-003")
+    measure(tildas, at(12, 20), 4.9)
+    flag_lakes()
+
+    rows = overview_of(client_for(officer), ghizer)["needs_attention"]
+
+    assert [(row["code"], row["level"], row["waits_for_review"]) for row in rows] == [
+        ("L-001", "watch", None),
+        ("L-002", "advisory", None),
+        ("L-003", "baseline", "Area above past maximum"),
+    ]
+
+
+def test_a_valley_that_is_switched_off_is_not_shown(client_for, officer, ghizer, chitral):
+    ghizer.is_pilot = False
+    ghizer.save()
+    client = client_for(officer)
+
+    assert client.get(OVERVIEW_URL, {"valley": ghizer.pk}).status_code == 400
+    assert client.get("/api/monitoring/lakes/L-001/").status_code == 404
+    rows = client.get("/api/monitoring/lakes/?valley=all").json()["results"]
+    assert {row["valley"] for row in rows} == {"Chitral"}
+
+
+def test_the_assembly_points_agree_with_shelters_and_plans(ghizer):
+    points = {point["name"]: point for point in services.assembly_points("Ghizer")}
+
+    for shelter in services.shelter_rows("Ghizer"):
+        assert points[shelter["name"]]["capacity"] == shelter["capacity"]
+    assert points["Badswat school ground"]["households_served"] > 0
+
+
 def test_last_alert_delivery_per_channel(client_for, officer, ghizer):
     delivery = overview_of(client_for(officer), ghizer)["last_delivery"]
 
@@ -87,7 +123,7 @@ def test_map_points(client_for, officer, ghizer):
     points = overview_of(client_for(officer), ghizer)["map"]
 
     assert {lake["code"] for lake in points["lakes"]} == {"L-001", "L-002", "L-003"}
-    assert len(points["shelters"]) == 4
+    assert len(points["shelters"]) == 6
     assert {"lat", "lng", "online"} <= set(points["nodes"][0])
 
 
@@ -101,9 +137,9 @@ def test_overview_is_marked_as_sample(client_for, officer, ghizer):
 
 DETAIL_PAGES = [
     ("monitoring:lakes", 3),
-    ("monitoring:alerts", 2),
+    ("monitoring:alerts", 3),
     ("monitoring:exposure", 3),
-    ("monitoring:shelters", 4),
+    ("monitoring:shelters", 6),
     ("monitoring:nodes", 3),
 ]
 
@@ -126,7 +162,7 @@ def test_lakes_are_listed_by_hazard_rank(client_for, officer, ghizer):
 def test_alerts_newest_first_with_delivery(client_for, officer, ghizer):
     rows = client_for(officer).get(reverse("monitoring:alerts"), {"valley": ghizer.pk}).json()
 
-    assert [row["code"] for row in rows["results"]] == ["A-0012", "A-0009"]
+    assert [row["code"] for row in rows["results"]] == ["A-0012", "A-0009", "A-0008"]
     assert rows["results"][0]["delivered_percent"] == 85
 
 

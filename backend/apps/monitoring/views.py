@@ -18,7 +18,7 @@ from apps.lakes.models import Lake, LakeFlag
 from apps.lakes.reviews import ReviewError, decide, open_flag, past_reviews, review_queue
 from apps.lakes.services import image_status, lake_details, lake_rows
 from apps.lakes.weather import weather_card
-from apps.organisations.services import can_see_valley, visible_valleys
+from apps.organisations.services import active_valleys, can_see_valley
 from apps.system_settings.services import load_settings
 
 from . import services
@@ -71,7 +71,7 @@ class LakeListView(ValleyDataView):
     def get(self, request):
         if request.query_params.get("valley") != "all":
             return super().get(request)
-        rows = lake_rows(valley__in=visible_valleys(request.user))
+        rows = lake_rows(valley__in=active_valleys(request.user))
         return Response({"valley": None, "results": rows, "is_sample": services.IS_SAMPLE})
 
     def rows(self, valley_name, settings):
@@ -82,7 +82,7 @@ class AlertListView(ValleyDataView):
     permission_classes = [CanViewLakes]
 
     def rows(self, valley_name, settings):
-        return services.all_alerts(valley_name)
+        return services.alerts_with_lakes(valley_name)
 
 
 class ExposureView(ValleyDataView):
@@ -134,7 +134,7 @@ class ReviewQueueView(APIView):
     permission_classes = [CanReviewLakes]
 
     def get(self, request):
-        return Response({"results": review_queue(visible_valleys(request.user))})
+        return Response({"results": review_queue(active_valleys(request.user))})
 
 
 class ReviewView(APIView):
@@ -162,7 +162,7 @@ class ImageStatusView(APIView):
     permission_classes = [CanViewNetwork]
 
     def get(self, request):
-        return Response(image_status(visible_valleys(request.user)))
+        return Response(image_status(active_valleys(request.user)))
 
 
 class NodeDetailView(APIView):

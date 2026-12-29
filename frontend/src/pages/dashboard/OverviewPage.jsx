@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getOverview } from '../../api/dashboard'
+import { useAuth } from '../../auth/useAuth'
 import LevelBadge from '../../components/dashboard/LevelBadge'
 import LevelLegend from '../../components/dashboard/LevelLegend'
 import MapPanel from '../../components/dashboard/MapPanel'
@@ -11,6 +12,7 @@ import ValleyPage from '../../components/dashboard/ValleyPage'
 import { LakeIcon, PeopleIcon, ShelterIcon, SignalIcon, TriangleIcon } from '../../components/icons'
 import { formatNumber, LEVEL_LABELS, whenText } from '../../dashboard/format'
 import { useValleyData } from '../../dashboard/hooks'
+import { ACTIONS } from '../../dashboard/navigation'
 
 const LAYERS = [
   { key: 'lakes', label: 'Lakes' },
@@ -79,12 +81,16 @@ KeyNumbers.propTypes = {
 }
 
 function NeedsAttention({ rows }) {
+  const { user } = useAuth()
+  const mayReview = user.permissions.includes(ACTIONS.reviewLakes)
   return (
     <section className="card" aria-labelledby="attention-title">
       <h2 id="attention-title" className="card__title">
         Needs attention
       </h2>
-      {rows.length === 0 && <p className="muted">Every lake is at Baseline.</p>}
+      {rows.length === 0 && (
+        <p className="muted">Every lake is at Baseline and nothing waits for review.</p>
+      )}
       <ul className="row-list">
         {rows.map((lake) => (
           <li key={lake.code} className="row-list__item">
@@ -94,6 +100,11 @@ function NeedsAttention({ rows }) {
               </span>
               <span className="muted">{lake.reason}</span>
             </Link>
+            {lake.waits_for_review && (
+              <span className="row-list__review" title={lake.waits_for_review}>
+                {mayReview ? <Link to="/review-queue">Review</Link> : 'Waits for review'}
+              </span>
+            )}
             <LevelBadge level={lake.level} />
           </li>
         ))}
@@ -109,6 +120,7 @@ NeedsAttention.propTypes = {
       name: PropTypes.string.isRequired,
       level: PropTypes.string.isRequired,
       reason: PropTypes.string.isRequired,
+      waits_for_review: PropTypes.string,
     }),
   ).isRequired,
 }

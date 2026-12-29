@@ -1,4 +1,4 @@
-"""API of the community app (CA-01 to CA-05). See docs/community-api.md.
+"""API of the community app (CA-01 to CA-10). See docs/community-api.md.
 
 No sign-in: warnings must reach everybody, so the app works without an account. The server
 only learns which village was chosen.
@@ -11,14 +11,17 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.monitoring.services import IS_SAMPLE
 from apps.places.models import Village
 from apps.places.serializers import VillageSerializer
 
-from .alerts import village_status
+from .alerts import alert_history, village_status
 from .bundle import etag_of, village_bundle
 from .evacuation import village_route
+from .lakes import CHECKED_TEXT, village_lakes
 from .models import PushDevice
 from .serializers import PushDeviceSerializer, TokenSerializer
+from .shelters import village_shelters
 
 
 class PublicView(APIView):
@@ -65,6 +68,27 @@ class VillageBundleView(VillageView):
         etag = etag_of(bundle)
         response = Response(bundle, headers={"ETag": etag, "Cache-Control": "no-cache"})
         return get_conditional_response(request, etag=etag, response=response)
+
+
+class VillageSheltersView(VillageView):
+    """CA-06: shelters near the village with their free places."""
+
+    def data(self, village):
+        return {"results": village_shelters(village), "is_sample": IS_SAMPLE}
+
+
+class VillageLakesView(VillageView):
+    """CA-08: the lakes above the village in simple words."""
+
+    def data(self, village):
+        return {"results": village_lakes(village), "text": CHECKED_TEXT, "is_sample": IS_SAMPLE}
+
+
+class VillageAlertsView(VillageView):
+    """CA-07 and CA-10: past alerts of the village, with the All clear of each."""
+
+    def data(self, village):
+        return {"results": alert_history(village), "is_sample": IS_SAMPLE}
 
 
 class PushDeviceView(PublicView):

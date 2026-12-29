@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.community.alerts import LEVEL_NAMES, WHAT_TO_DO
 from apps.lakes.models import Lake
+from apps.monitoring import sample_data
 from apps.places.models import Valley
 
 pytestmark = pytest.mark.django_db
@@ -44,14 +45,31 @@ def test_a_village_without_an_alert(get, gupis):
 
 def test_the_level_differs_from_village_to_village(get, village):
     assert get(village("Golen"), "status").json()["level"] == "warning"
-    assert get(village("Tildas"), "status").json()["level"] == "none"
+    assert get(village("Ishkoman"), "status").json()["level"] == "watch"
 
 
-def test_only_a_sent_alert_changes_the_level(get, village):
-    """The lake above Tildas goes to Watch, but no officer has sent an alert."""
-    Lake.objects.filter(first_village="Tildas").update(level="watch")
+def test_the_highest_active_alert_is_shown(get, badswat, monkeypatch):
+    """A newer Advisory for another lake must not hide the Warning."""
+    first = next(alert for alert in sample_data.ALERTS if alert["code"] == "A-0012")
+    newer = {
+        **first,
+        "code": "A-0099",
+        "level": "advisory",
+        "sent_at": first["sent_at"] + timedelta(days=1),
+    }
+    rows = [{**first, "level": "warning"}, newer]
+    monkeypatch.setattr(sample_data, "ALERTS", rows)
 
-    assert get(village("Tildas"), "status").json()["level"] == "none"
+    status = get(badswat, "status").json()
+
+    assert (status["level"], status["alert"]) == ("warning", "A-0012")
+
+
+def test_only_a_sent_alert_changes_the_level(get, gupis):
+    """Every lake of the valley goes to Watch, but no officer has sent an alert to Gupis."""
+    Lake.objects.filter(valley=gupis.valley).update(level="watch")
+
+    assert get(gupis, "status").json()["level"] == "none"
 
 
 def test_every_level_has_a_label_and_a_line():

@@ -4,8 +4,10 @@
 /api/accounts/community/consent/      GET   AC-03 consent text shown before the number is saved
 /api/accounts/community/send-code/    POST  AC-03 send a one-time code by SMS
 /api/accounts/community/sign-up/      POST  AC-03 confirm the code and create the account
+/api/accounts/community/sign-in/code/ POST  AC-03 send a code to a number that has an account
+/api/accounts/community/sign-in/      POST  AC-03 confirm the code and sign in again
 /api/auth/sign-in/                    POST  AC-04 staff sign in with email and password
-/api/auth/sign-out/                   POST  AC-04 end this sign-in (deletes the token)
+/api/auth/sign-out/                   POST  AC-04 end the sign-in of this device
 /api/auth/me/                         GET   AC-04 the signed-in user and their home screen
                                       PATCH AC-11 name, phone and notification choices
 /api/auth/change-password/            POST  AC-11 change the password while signed in
@@ -18,7 +20,6 @@ import math
 from django.conf import settings
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -27,11 +28,14 @@ from apps.audit.models import AuditEntry
 from apps.audit.services import record
 
 from . import services
-from .authentication import renew_sign_in, start_sign_in
+from .authentication import end_all_sign_ins, renew_sign_in, start_sign_in
 from .consent import CONSENT_TEXT, CONSENT_VERSION
+from .models import SignInToken
 from .serializers import (
     AccountRequestSerializer,
     ChangePasswordSerializer,
+    CommunityPhoneSerializer,
+    CommunitySignInSerializer,
     CommunitySignUpSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
@@ -82,45 +86,75 @@ class ConsentView(PublicAPIView):
         return Response({"version": CONSENT_VERSION, "text": CONSENT_TEXT})
 
 
+def _send_code(phone, consent_version):
+    try:
+        services.send_phone_code(phone, consent_version)
+    except services.CodeTooSoonError as error:
+        return Response(
+            {"detail": str(error)},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(error.seconds)},
+        )
+    return Response(
+        {
+            "detail": "A 6-digit code was sent by SMS.",
+            "valid_minutes": settings.PHONE_CODE_VALID_MINUTES,
+        },
+        status=status.HTTP_202_ACCEPTED,
+    )
+
+
+def _wrong_code():
+    return Response(
+        {"code": ["The code is wrong or has ended. Ask for a new code."]},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+
 class SendPhoneCodeView(PublicAPIView):
     throttle_scope = "phone_code"
 
     def post(self, request):
         serializer = SendPhoneCodeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        phone = serializer.validated_data["phone"]
-        wait = services.seconds_until_new_code_allowed(phone)
-        if wait:
-            return Response(
-                {"detail": f"Please wait {wait} seconds before asking for a new code."},
-                status=status.HTTP_429_TOO_MANY_REQUESTS,
-                headers={"Retry-After": str(wait)},
-            )
-        services.send_phone_code(phone, serializer.validated_data["consent_version"])
-        return Response(
-            {
-                "detail": "A 6-digit code was sent by SMS.",
-                "valid_minutes": settings.PHONE_CODE_VALID_MINUTES,
-            },
-            status=status.HTTP_202_ACCEPTED,
-        )
+        data = serializer.validated_data
+        return _send_code(data["phone"], data["consent_version"])
 
 
 class CommunitySignUpView(PublicAPIView):
+    throttle_scope = "phone_sign_in"
+
     def post(self, request):
         serializer = CommunitySignUpSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        verification = services.check_phone_code(data["phone"], data["code"])
-        if verification is None:
-            return Response(
-                {"code": ["The code is wrong or has ended. Ask for a new code."]},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        user = services.create_community_member(
-            verification, data["village"], data["consent_version"]
+        user = services.sign_up_community_member(
+            data["phone"], data["code"], data["village"], data["consent_version"]
         )
-        return _signed_in_response(user, status.HTTP_201_CREATED)
+        return _signed_in_response(user, status.HTTP_201_CREATED) if user else _wrong_code()
+
+
+class SignInCodeView(PublicAPIView):
+    """A code for a number that already has an account: a new phone, or a sign-in that ended."""
+
+    throttle_scope = "phone_code"
+
+    def post(self, request):
+        serializer = CommunityPhoneSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        phone = serializer.validated_data["phone"]
+        return _send_code(phone, services.community_member(phone).consent_version)
+
+
+class CommunitySignInView(PublicAPIView):
+    throttle_scope = "phone_sign_in"
+
+    def post(self, request):
+        serializer = CommunitySignInSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = services.sign_in_community_member(data["phone"], data["code"])
+        return _signed_in_response(user) if user else _wrong_code()
 
 
 # ---------- AC-04 ----------
@@ -157,7 +191,8 @@ class SignOutView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        Token.objects.filter(user=request.user).delete()
+        if isinstance(request.auth, SignInToken):  # this device only
+            request.auth.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -231,6 +266,6 @@ class PasswordResetConfirmView(PublicAPIView):
         user.locked_until = None
         user.save(update_fields=["password", "failed_sign_in_count", "locked_until"])
         # Sign out everywhere: old sign-ins used the old password
-        Token.objects.filter(user=user).delete()
+        end_all_sign_ins(user)
         record(user, AuditEntry.Category.USERS, "Reset password by email", user.email)
         return Response({"detail": "Your password was changed. Sign in with the new password."})

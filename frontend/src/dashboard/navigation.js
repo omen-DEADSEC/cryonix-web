@@ -1,7 +1,7 @@
 // Sidebar of the dashboard (Figma W03–W26). Each item names the action it needs (AC-09):
 // the signed-in user's `permissions` (from /api/auth/me/) decide what is shown.
-// Items without `ready: true` open the "later sprint" page until their stories are built;
-// ready items have their own route in App.jsx.
+// Only pages that work are listed; each has its route in App.jsx. Flood scenarios (Exposure epic),
+// Evacuation and "Create alert" are added with their stories in a later sprint.
 import {
   BuildingIcon,
   CheckSquareIcon,
@@ -11,12 +11,10 @@ import {
   LakeIcon,
   ListIcon,
   PeopleIcon,
-  RouteIcon,
   ShelterIcon,
   SignalIcon,
   TriangleIcon,
   UserIcon,
-  WavesIcon,
 } from '../components/icons'
 
 export const STAFF_ROLES = ['admin', 'officer', 'staff']
@@ -52,7 +50,6 @@ export const NAV_SECTIONS = [
         path: '/lakes',
         icon: LakeIcon,
         needs: ACTIONS.viewLakes,
-        ready: true,
       },
       {
         key: 'review',
@@ -60,7 +57,6 @@ export const NAV_SECTIONS = [
         path: '/review-queue',
         icon: CheckSquareIcon,
         needs: ACTIONS.reviewLakes,
-        ready: true,
       },
     ],
   },
@@ -68,26 +64,11 @@ export const NAV_SECTIONS = [
     title: 'Flood and evacuation',
     items: [
       {
-        key: 'scenarios',
-        label: 'Flood scenarios',
-        path: '/flood-scenarios',
-        icon: WavesIcon,
-        needs: ACTIONS.viewExposure,
-      },
-      {
         key: 'exposure',
         label: 'Exposure',
         path: '/exposure',
         icon: PeopleIcon,
         needs: ACTIONS.viewExposure,
-        ready: true,
-      },
-      {
-        key: 'evacuation',
-        label: 'Evacuation',
-        path: '/evacuation',
-        icon: RouteIcon,
-        needs: ACTIONS.planEvacuation,
       },
       {
         key: 'shelters',
@@ -95,7 +76,6 @@ export const NAV_SECTIONS = [
         path: '/shelters',
         icon: ShelterIcon,
         needs: ACTIONS.manageShelters,
-        ready: true,
       },
     ],
   },
@@ -108,7 +88,6 @@ export const NAV_SECTIONS = [
         path: '/alerts',
         icon: TriangleIcon,
         needs: ACTIONS.viewLakes,
-        ready: true,
       },
       {
         key: 'network',
@@ -116,7 +95,6 @@ export const NAV_SECTIONS = [
         path: '/network',
         icon: SignalIcon,
         needs: ACTIONS.viewNetwork,
-        ready: true,
       },
       {
         key: 'reports',
@@ -124,7 +102,6 @@ export const NAV_SECTIONS = [
         path: '/reports',
         icon: FileIcon,
         needs: ACTIONS.downloadReports,
-        ready: true,
       },
     ],
   },
@@ -137,7 +114,6 @@ export const NAV_SECTIONS = [
         path: '/users',
         icon: UserIcon,
         needs: ACTIONS.manageUsers,
-        ready: true,
       },
       {
         key: 'organisations',
@@ -145,7 +121,6 @@ export const NAV_SECTIONS = [
         path: '/organisations',
         icon: BuildingIcon,
         needs: ACTIONS.manageUsers,
-        ready: true,
       },
       {
         key: 'settings',
@@ -153,7 +128,6 @@ export const NAV_SECTIONS = [
         path: '/settings',
         icon: GearIcon,
         needs: ACTIONS.changeSettings,
-        ready: true,
       },
       {
         key: 'audit',
@@ -161,16 +135,10 @@ export const NAV_SECTIONS = [
         path: '/audit-log',
         icon: ListIcon,
         needs: ACTIONS.viewAuditLog,
-        ready: true,
       },
     ],
   },
 ]
-
-/** Pages of later sprints, for the routes that show the "coming later" page. */
-export const LATER_PAGES = NAV_SECTIONS.flatMap((section) => section.items).filter(
-  (item) => item.path && !item.ready,
-)
 
 /** The sidebar for one user: items they may not use are hidden, then empty sections. */
 export function navigationFor(user) {

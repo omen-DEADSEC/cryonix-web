@@ -20,9 +20,12 @@ from .models import Notification
 RECIPIENT_ROLES = {
     Notification.Kind.LAKE: (Role.ADMIN, Role.OFFICER, Role.STAFF),
     Notification.Kind.NODE: (Role.ADMIN, Role.OFFICER),
+    Notification.Kind.ACCOUNT: (Role.ADMIN,),
 }
+REVIEWERS = (Role.ADMIN, Role.OFFICER)
 
-# AC-11: the switch on the user's profile for each notification type
+# AC-11: the switch on the user's profile for each notification type. Account requests have
+# none: they are part of an administrator's work.
 CHOICE_FIELDS = {
     Notification.Kind.LAKE: "lake_notifications",
     Notification.Kind.NODE: "node_notifications",
@@ -32,31 +35,31 @@ LEVEL_NAMES = {"advisory": "Advisory", "watch": "Watch", "warning": "Warning"}
 
 
 def kinds_for_role(role):
-    """Notification types a role can receive, for the switches on the profile page (AC-11)."""
-    return [kind for kind, roles in RECIPIENT_ROLES.items() if role in roles]
+    """Notification types with a switch on the profile page, for this role (AC-11)."""
+    return [kind for kind in CHOICE_FIELDS if role in RECIPIENT_ROLES[kind]]
 
 
 def recipients_for(kind, valley_name=None, roles=None):
     """Active users whose role hears about `kind` and who have not switched that type off
     (AC-11). Organisation staff only hear about the valleys of their organisation (AC-08).
     `roles` limits a notice to fewer roles than usual."""
-    users = User.objects.filter(
-        is_active=True, role__in=roles or RECIPIENT_ROLES[kind], **{CHOICE_FIELDS[kind]: True}
-    )
+    users = User.objects.filter(is_active=True, role__in=roles or RECIPIENT_ROLES[kind])
+    if kind in CHOICE_FIELDS:
+        users = users.filter(**{CHOICE_FIELDS[kind]: True})
     if valley_name is None:
         return users
     return users.filter(~Q(role=Role.STAFF) | Q(organisation__valleys__name=valley_name)).distinct()
 
 
 @transaction.atomic
-def notify(kind, title, body, link, valley_name=None, roles=None):
+def notify(kind, title, body, link, valley_name=None, roles=None, by_email=True):
     """Create one notification per recipient and email those who want emails."""
     notices = []
     for user in recipients_for(kind, valley_name, roles):
         notice = Notification.objects.create(
             recipient=user, kind=kind, title=title, body=body, link=link
         )
-        if user.email and user.email_notifications:
+        if by_email and user.email and user.email_notifications:
             transaction.on_commit(lambda notice=notice: _email(notice))
         notices.append(notice)
     return notices
@@ -88,7 +91,46 @@ def lake_waits_for_review(lake, reason):
         f"{lake.valley.name} valley · {reason}",
         f"/lakes/{lake.code}",
         lake.valley.name,
-        roles=(Role.ADMIN, Role.OFFICER),
+        roles=REVIEWERS,
+    )
+
+
+def new_lakes_found(valley, lakes):
+    """LM-02: water where no lake was known. One notice for one image, however many lakes."""
+    codes = ", ".join(lake.code for lake in lakes[:10]) + (", …" if len(lakes) > 10 else "")
+    one = len(lakes) == 1
+    return notify(
+        Notification.Kind.LAKE,
+        f"New lake found: {codes}" if one else f"{len(lakes)} new lakes found",
+        f"{valley.name} valley · {codes} · not named yet, dam type not known",
+        f"/lakes/{lakes[0].code}" if one else "/lakes",
+        valley.name,
+        roles=REVIEWERS,
+    )
+
+
+def alert_above_its_lake(alert, lake):
+    """The lake went down, but the alert for its villages is still active. The officer decides;
+    the villages keep seeing the alert (decided by Abdullah, 29 Dec 2026)."""
+    return notify(
+        Notification.Kind.LAKE,
+        f"Alert {alert['code']} is higher than its lake",
+        f"{alert['valley']} valley · the alert says {LEVEL_NAMES[alert['level']]}, but "
+        f"{lake['code']} {lake['name']} is now at {lake['level'].title()}. Check the alert.",
+        "/alerts",
+        alert["valley"],
+        roles=REVIEWERS,
+    )
+
+
+def account_request_waits(account_request):
+    """AC-02: shown in the bell. The email with the details is sent by apps/accounts."""
+    return notify(
+        Notification.Kind.ACCOUNT,
+        f"{account_request.full_name} asks for an account",
+        f"{account_request.organisation} · {account_request.email}"[:300],
+        "/users",
+        by_email=False,
     )
 
 
@@ -103,11 +145,8 @@ def lake_level_changed(lake, why):
     )
 
 
-# The next two are raised by the make_test_notice command. A silent node is raised by the
-# LoRa stories later.
-
-
 def lake_flagged(lake_code, level):
+    """Only for the make_test_notice command."""
     lake = monitoring.get_lake(lake_code)
     if lake is None:
         raise ValueError(f"Unknown lake {lake_code}")
@@ -122,6 +161,7 @@ def lake_flagged(lake_code, level):
 
 
 def node_silent(node_code):
+    """DR-04: raised once for every silent period (apps/monitoring/issues.py)."""
     node = monitoring.get_node(node_code)
     if node is None:
         raise ValueError(f"Unknown node {node_code}")

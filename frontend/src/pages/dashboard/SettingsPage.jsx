@@ -10,18 +10,8 @@ import { PencilIcon } from '../../components/icons'
 import TextField from '../../components/TextField'
 import ThemeToggle from '../../components/ThemeToggle'
 import { useValley } from '../../dashboard/hooks'
+import { toPayload } from '../../dashboard/settingsForm'
 
-const NUMBER_FIELDS = [
-  'advisory_growth_percent',
-  'watch_growth_percent',
-  'heat_above_normal_c',
-  'heat_days',
-  'heavy_rain_mm',
-  'shelter_filling_percent',
-  'node_report_minutes',
-  'node_silent_after_missed',
-  'satellite_check_hours',
-]
 const TEMPLATES = [
   { field: 'watch_message', label: 'Watch' },
   { field: 'warning_message', label: 'Warning' },
@@ -42,19 +32,9 @@ const CHANNELS = [
 ]
 const SMS_LENGTH = 160
 
-// The form keeps numbers as text while typing; they are sent as numbers.
-function toPayload(form) {
-  const payload = { ...form }
-  NUMBER_FIELDS.forEach((field) => {
-    payload[field] = form[field] === '' ? null : Number(form[field])
-  })
-  delete payload.updated_at
-  return payload
-}
-
 // DR-05 (FC-96), Figma W24: thresholds, intervals, templates, valleys, channels, appearance.
 export default function SettingsPage() {
-  const { valleys } = useValley()
+  const { valleys, reloadValleys } = useValley()
   const [form, setForm] = useState(null)
   const [saved, setSaved] = useState(null)
   const [errors, setErrors] = useState({})
@@ -110,6 +90,7 @@ export default function SettingsPage() {
       setForm(result)
       setSaved(result)
       setEditing(null)
+      reloadValleys() // a valley that was switched on or off changes the picker
       setSuccess(
         result.changes_logged === 1
           ? 'Saved. 1 change was written to the audit log.'

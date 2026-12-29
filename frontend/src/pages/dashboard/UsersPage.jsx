@@ -13,6 +13,7 @@ import AccountRequests from '../../components/dashboard/users/AccountRequests'
 import { EditUserDialog, InviteDialog } from '../../components/dashboard/users/UserDialogs'
 import { PencilIcon, SearchIcon } from '../../components/icons'
 import { ROLE_TONES, STATUS_LABELS } from '../../dashboard/format'
+import { useNotifications } from '../../dashboard/hooks'
 
 const ROLE_FILTERS = [
   { value: '', label: 'All roles' },
@@ -25,6 +26,7 @@ const ROLE_FILTERS = [
 // AC-06 account requests and invitations, AC-07 role change and switch off.
 export default function UsersPage() {
   const { user: me } = useAuth()
+  const { refresh } = useNotifications()
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('')
   const [users, setUsers] = useState(null)
@@ -57,6 +59,7 @@ export default function UsersPage() {
     setDialog(null)
     setNotice(text)
     load()
+    refresh() // the number beside the menu item
   }
 
   // AC-06: the set-up link ends after 24 hours; this emails a new one

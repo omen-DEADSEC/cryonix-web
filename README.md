@@ -117,6 +117,7 @@ pre-commit install
 | Django migrations | `docker compose exec backend python manage.py makemigrations` then `... migrate` |
 | Django shell | `docker compose exec backend python manage.py shell` |
 | Fetch satellite images, map and flag the lakes, read the weather (on AWS it runs by itself, see Settings) | `docker compose exec backend python manage.py fetch_satellite_images` |
+| What AWS runs every hour: the row above when it is due, silent nodes, alerts that are higher than their lake | `docker compose exec backend python manage.py hourly_job` |
 | Read the weather forecast for the flagged lakes now | `docker compose exec backend python manage.py check_weather` |
 | Show a heat wave in winter (test data; the command above brings the real forecast back) | `docker compose exec backend python manage.py check_weather --test-heat-wave` |
 | Send a sample alert to the registered phones, marked as a test | `docker compose exec backend python manage.py send_test_push A-0012` |
@@ -124,6 +125,9 @@ pre-commit install
 | Model service tests | `docker compose exec model-service pytest` |
 | Python lint / format | `ruff check .` / `ruff format .` |
 | React lint / format | `npm run lint` / `npm run format` (in `frontend/`) |
+| React tests | `npm test` (in `frontend/`) |
+| **Before every push that changes `frontend/`** | `npm run check` (in `frontend/`): the same lint, SonarQube rules, format, tests and build as in Jenkins |
+| **Before every push that changes `backend/`** | `ruff check .`, `ruff format --check .` and `docker compose exec backend pytest` |
 | Logs of one service | `docker compose logs -f backend` |
 | Wipe the local database | `docker compose down -v` (deletes all local data) |
 
@@ -162,6 +166,21 @@ sudo kubectl -n cryonix-production exec deploy/backend -- python manage.py send_
 ```
 
 The API of the app is described in [docs/community-api.md](docs/community-api.md).
+
+## HTTPS on AWS
+
+The website works with plain HTTP until the project has its own domain. A password can be read on
+the way until then, so use test accounts only. With the domain:
+
+1. DNS: an A record of the domain to the Elastic IP of the load balancer (`54.206.182.90`).
+2. `infra/terraform`: open port 443 in the security group of the load balancer, and add a listener
+   on 443 (TCP) with its own target group and node port, like the one on port 80.
+3. `infra/k8s/platform`: install cert-manager with a Let's Encrypt issuer, and give the Gateway an
+   HTTPS listener with that certificate. The HTTP listener only redirects.
+4. `infra/k8s/overlays/production/kustomization.yaml`: `DJANGO_PUBLIC_HOST=<domain>` and
+   `DJANGO_HTTPS=True`. Django then redirects to HTTPS and marks its cookies as secure.
+
+Do step 4 last: with `DJANGO_HTTPS=True` and no certificate the website cannot be opened.
 
 ## Troubleshooting
 
