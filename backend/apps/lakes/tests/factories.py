@@ -27,6 +27,7 @@ def cloud_over(*lakes):
 
 
 def add_image(valley, sensor, taken, clouds=None):
+    """A sample image, because the lakes of the tests are sample lakes."""
     return SatelliteImage.objects.create(
         valley=valley,
         scene_id=f"TEST_{sensor}_{valley.name}_{taken:%Y%m%d}",
@@ -35,6 +36,7 @@ def add_image(valley, sensor, taken, clouds=None):
         cloud_percent=60 if clouds else None,
         clouds=clouds,
         status=SatelliteImage.Status.DOWNLOADED,
+        is_sample=True,
     )
 
 
@@ -49,7 +51,7 @@ class FakeSource:
     def search(self, valley, since, until):
         if self.search_error:
             raise self.search_error
-        return [Scene(f"TEST_{valley.name}", "S2", until, cloud_percent=12)]
+        return [Scene(f"TEST_{valley.name}", "S2", until, cloud_percent=12, is_sample=True)]
 
     def download(self, image):
         if self.download_error:

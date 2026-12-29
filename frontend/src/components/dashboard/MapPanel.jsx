@@ -29,7 +29,7 @@ export default function MapPanel({ points, layers, legend }) {
       {legend}
       <p className="map-credit">
         Imagery: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel
-        data 2024). Positions are sample points.
+        data 2024). Shelters, nodes and sample lakes are sample points.
       </p>
     </>
   )

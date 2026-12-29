@@ -148,6 +148,16 @@ A special character in the user or password must be URL-encoded (`@` is `%40`). 
 values, delete the secret (`sudo kubectl -n cryonix-production delete secret cryonix-email`) and
 create it again.
 
+## Real lakes of the trained model
+
+The five sample lakes stay for testing; they carry the label "Sample data". The command below adds
+185 real lakes of Ghizer and Chitral that the trained model mapped from images of September 2020
+(`backend/apps/lakes/model_lakes.py`). A second run changes nothing, `--remove` takes them out:
+
+```bash
+sudo kubectl -n cryonix-production exec deploy/backend -- python manage.py import_model_lakes
+```
+
 ## Push alerts on AWS
 
 The community app gets push alerts through Firebase. Until the key is set, push is switched off:

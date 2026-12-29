@@ -1,13 +1,12 @@
 import PropTypes from 'prop-types'
 import { useEffect, useRef, useState } from 'react'
 
-import { areaKm2 } from '../../dashboard/format'
+import { areaKm2, dayText } from '../../dashboard/format'
 
 const HEIGHT = 260
 const MARGIN = { top: 28, right: 16, bottom: 28, left: 52 }
 const GRID_LINES = 4
 
-const dayText = (date) => date.toLocaleDateString([], { day: 'numeric', month: 'short' })
 const monthText = (date) => date.toLocaleDateString([], { month: 'short' })
 
 /** Width of the element, again when the window or the sidebar changes. */
