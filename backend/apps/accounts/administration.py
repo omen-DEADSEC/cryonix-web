@@ -12,12 +12,12 @@ from django.conf import settings
 from django.core import signing
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
 
 from apps.audit.models import AuditEntry
 from apps.audit.services import record
 from apps.core.mail import deliver
 
+from .authentication import end_all_sign_ins
 from .models import AccountRequest, Role, User
 
 SETUP_SALT = "cryonix.accounts.setup"
@@ -227,5 +227,5 @@ def change(by, user, role=None, organisation=..., is_active=None):
     if changed:
         user.save(update_fields=changed)
         # Signed out everywhere: the change applies at the next sign-in (AC-07)
-        Token.objects.filter(user=user).delete()
+        end_all_sign_ins(user)
     return changed

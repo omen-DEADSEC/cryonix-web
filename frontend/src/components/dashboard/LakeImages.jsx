@@ -36,6 +36,10 @@ const imageText = (image) => `${image.sensor_name}, ${whenText(image.acquired_at
 
 /** The outline of one image on a map. The uncertain parts are left out when two are compared. */
 export function LakeOutline({ image, other, view }) {
+  const isDry = image.outline.coordinates.length === 0
+  if (isDry && !other?.outline.coordinates.length) {
+    return <p className="outline-map outline-map--dry">No water was seen in this image.</p>
+  }
   return (
     <Suspense
       fallback={<div className="valley-map outline-map valley-map--loading">Loading map…</div>}
@@ -151,6 +155,12 @@ Side.propTypes = {
   onChoose: PropTypes.func.isRequired,
 }
 
+function changeText(before, after) {
+  if (before === after) return 'Same area in both images.'
+  if (before === 0) return 'The left image shows no water.'
+  return `Left to right: ${signedPercent(Math.round((after / before - 1) * 1000) / 10)} area.`
+}
+
 /** LM-05: two images with their outlines side by side; each can be another date. */
 export function CompareImages({ images, isSample }) {
   const [earlierId, setEarlierId] = useState(images[1]?.scene_id)
@@ -160,7 +170,6 @@ export function CompareImages({ images, isSample }) {
   if (images.length < 2) return null
   const earlier = find(earlierId)
   const later = find(laterId)
-  const change = Math.round((later.area_ha / earlier.area_ha - 1) * 1000) / 10
 
   return (
     <section className="card" aria-labelledby="compare-title">
@@ -184,9 +193,7 @@ export function CompareImages({ images, isSample }) {
         />
       </div>
       <p aria-live="polite">
-        {change === 0
-          ? 'Same area in both images.'
-          : `Left to right: ${signedPercent(change)} area.`}{' '}
+        {changeText(earlier.area_ha, later.area_ha)}{' '}
         <span className="muted">The dashed white line is the outline of the other image.</span>
       </p>
       <Credit view="satellite" isSample={isSample} />

@@ -214,3 +214,13 @@ def test_community_members_may_not(client_for, community_user, ghizer):
 
 def test_signing_in_is_required(api_client, ghizer):
     assert download(api_client, "lake-status", ghizer).status_code == 401
+
+
+def test_the_lake_report_uses_the_last_pass_of_the_period(client_for, officer, ghizer):
+    """Not the newest result of all: that one may be from after the period."""
+    client = client_for(officer)
+    rows = csv_rows(download(client, "lake-status", ghizer, start="2026-07-01", end="2026-07-31"))
+
+    lake = dict(zip(rows[0], next(row for row in rows if row[0] == "L-003"), strict=True))
+    assert float(lake["Area (ha)"]) == pytest.approx(4.6)
+    assert lake["Last satellite pass"] == "2026-07-15"

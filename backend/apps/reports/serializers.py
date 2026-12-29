@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from rest_framework import serializers
 
-from apps.organisations.services import visible_valleys
+from apps.organisations.services import active_valleys
 from apps.places.models import Valley
 
 MAX_RANGE = timedelta(days=366)
@@ -16,7 +16,7 @@ class ReportRequestSerializer(serializers.Serializer):
     def validate_valley(self, valley):
         # Organisation staff may report only on their organisation's valleys (AC-08)
         user = self.context["request"].user
-        if not visible_valleys(user).filter(pk=valley.pk).exists():
+        if not active_valleys(user).filter(pk=valley.pk).exists():
             raise serializers.ValidationError("Your organisation does not cover this valley.")
         return valley
 

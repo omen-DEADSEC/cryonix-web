@@ -35,7 +35,7 @@ export default function NotificationBell() {
 
   const openItem = async (notice) => {
     setOpen(false)
-    navigate(notice.link)
+    await navigate(notice.link)
     if (!notice.is_read) await markRead(notice.id)
   }
 

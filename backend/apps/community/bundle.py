@@ -11,8 +11,10 @@ from django.core.serializers.json import DjangoJSONEncoder
 
 from apps.places.serializers import VillageSerializer
 
-from .alerts import village_status
+from .alerts import alert_history, village_status
 from .evacuation import flood_zone, village_route
+from .lakes import village_lakes
+from .shelters import village_shelters
 
 MAP_MARGIN = 0.02  # degrees around the village and its safe point, about 2 km
 
@@ -41,6 +43,9 @@ def village_bundle(village):
         "evacuation": route,
         "flood_zone": flood_zone(village),
         "map_area": _map_area(village, route),
+        "shelters": village_shelters(village),
+        "lakes": village_lakes(village),
+        "alerts": alert_history(village),
     }
 
 

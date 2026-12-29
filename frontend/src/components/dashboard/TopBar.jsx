@@ -1,16 +1,11 @@
-import { Link } from 'react-router-dom'
-
-import { useAuth } from '../../auth/useAuth'
-import { ACTIONS } from '../../dashboard/navigation'
 import { SearchIcon } from '../icons'
 import ThemeToggle from '../ThemeToggle'
 import NotificationBell from './NotificationBell'
 import ValleyPicker from './ValleyPicker'
 
-// Top bar from Figma: valley picker, search, sample-data label, theme, bell, Create alert.
+// Top bar from Figma: valley picker, search, sample-data label, theme and bell. "Create alert" comes
+// with the Alert epic.
 export default function TopBar() {
-  const { user } = useAuth()
-
   return (
     <header className="topbar">
       <ValleyPicker />
@@ -32,11 +27,6 @@ export default function TopBar() {
         </span>
         <ThemeToggle />
         <NotificationBell />
-        {user.permissions?.includes(ACTIONS.createAlerts) && (
-          <Link to="/alerts/new" className="button button--primary topbar__cta">
-            Create alert
-          </Link>
-        )}
       </div>
     </header>
   )

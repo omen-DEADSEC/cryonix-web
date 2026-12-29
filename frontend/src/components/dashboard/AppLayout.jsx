@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Outlet } from 'react-router-dom'
 
 import DashboardProviders from '../../dashboard/DashboardProviders'
@@ -16,7 +17,9 @@ export default function AppLayout() {
         <div className="app__main">
           <TopBar />
           <main id="page" className="app__page">
-            <Outlet />
+            <Suspense fallback={<p className="muted">Loading…</p>}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
       </div>

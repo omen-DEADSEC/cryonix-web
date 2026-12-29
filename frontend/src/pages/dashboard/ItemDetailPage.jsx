@@ -6,7 +6,7 @@ import Alert from '../../components/Alert'
 import Badge from '../../components/dashboard/Badge'
 import PageHeader from '../../components/dashboard/PageHeader'
 import { whenText } from '../../dashboard/format'
-import { useItem } from '../../dashboard/hooks'
+import { useItem, useValleyOf } from '../../dashboard/hooks'
 
 const title = (text) => text.charAt(0).toUpperCase() + text.slice(1)
 
@@ -58,6 +58,7 @@ NodeFacts.propTypes = {
 
 function NodeDetail({ code }) {
   const { item: node, error } = useItem(getNode, code, 'Network node')
+  useValleyOf(node)
 
   return (
     <>

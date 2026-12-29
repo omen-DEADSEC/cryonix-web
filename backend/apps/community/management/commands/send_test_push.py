@@ -1,14 +1,15 @@
-"""Send a sample alert to the registered phones, marked as a test (CA-03).
+"""Send a sample alert to the registered phones, marked as a test (CA-03, CA-07).
 
 python manage.py send_test_push            # A-0012: Watch for Badswat, Immit and Ishkoman
 python manage.py send_test_push A-0011     # Warning for Golen and Booni
+python manage.py send_test_push A-0008     # a closed alert: the All clear for Tildas, Rawshan
 
 Without FIREBASE_CREDENTIALS nothing is sent; the command shows how many phones it would reach.
 """
 
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.community.push import send_alert
+from apps.community.push import send_alert, send_all_clear
 from apps.monitoring.services import get_alert
 
 
@@ -22,7 +23,8 @@ class Command(BaseCommand):
         alert = get_alert(options["code"])
         if alert is None:
             raise CommandError(f"There is no alert {options['code']}.")
-        results = send_alert(alert, is_test=True)
+        send = send_all_clear if alert["status"] == "closed" else send_alert
+        results = send(alert, is_test=True)
         if not results:
             self.stdout.write("Nothing sent: the mobile app channel is off in Settings.")
         for village, counts in results.items():

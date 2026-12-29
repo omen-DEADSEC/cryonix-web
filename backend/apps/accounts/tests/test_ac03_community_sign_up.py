@@ -14,10 +14,11 @@ from datetime import timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
+from rest_framework.test import APIClient
 
+from apps.accounts import services
 from apps.accounts.consent import CONSENT_VERSION
-from apps.accounts.models import PhoneVerification, Role, User
+from apps.accounts.models import PhoneVerification, Role, SignInToken, User
 from apps.places.models import Valley, Village
 
 pytestmark = pytest.mark.django_db
@@ -25,6 +26,8 @@ pytestmark = pytest.mark.django_db
 CONSENT_URL = reverse("accounts:consent")
 SEND_URL = reverse("accounts:send-code")
 SIGN_UP_URL = reverse("accounts:sign-up")
+SIGN_IN_CODE_URL = reverse("accounts:sign-in-code")
+SIGN_IN_URL = reverse("accounts:community-sign-in")
 PHONE = "+923001234567"
 
 
@@ -103,7 +106,7 @@ def test_only_a_hash_of_the_code_is_stored(api_client, sent_codes):
     assert code_from(sent_codes) not in stored.code_hash
 
 
-@pytest.mark.parametrize("phone", ["12345", "+441234567890", "0300123456"])
+@pytest.mark.parametrize("phone", ["12345", "+441234567890", "0300123456", "042-35761999"])
 def test_rejects_a_number_that_is_not_pakistani_mobile(api_client, sent_codes, phone):
     response = send_code(api_client, phone=phone)
 
@@ -136,7 +139,7 @@ def test_creates_a_community_member_in_the_chosen_village(api_client, sent_codes
     assert user.consented_at is not None
     assert not user.has_usable_password()
     body = response.json()
-    assert body["token"] == Token.objects.get(user=user).key
+    assert body["token"] == SignInToken.objects.get(user=user).key
     assert body["user"]["role"] == "community"
 
 
@@ -230,3 +233,88 @@ def test_villages_for_the_picker_are_public(api_client):
 
     assert {"Gupis", "Booni"} <= {village["name"] for village in villages}
     assert all(village["valley"] in {"Ghizer", "Chitral"} for village in villages)
+
+
+# ---------- a member comes back ----------
+
+
+@pytest.fixture
+def member(db, pilot_village):
+    return User.objects.create_user(
+        phone=PHONE, village=pilot_village, consent_version=CONSENT_VERSION
+    )
+
+
+def ask_to_sign_in(api_client, phone="0300-1234567"):
+    return api_client.post(SIGN_IN_CODE_URL, {"phone": phone}, format="json")
+
+
+def community_sign_in(api_client, code, phone=PHONE):
+    return api_client.post(SIGN_IN_URL, {"phone": phone, "code": code}, format="json")
+
+
+def test_a_member_signs_in_again_with_a_new_code(api_client, sent_codes, member):
+    assert ask_to_sign_in(api_client).status_code == 202
+
+    answer = community_sign_in(api_client, code_from(sent_codes))
+
+    assert answer.status_code == 200
+    assert answer.json()["user"]["id"] == member.pk
+    token = answer.json()["token"]
+    me = api_client.get(reverse("auth:me"), HTTP_AUTHORIZATION=f"Token {token}")
+    assert me.status_code == 200
+    member.refresh_from_db()
+    assert member.last_login is not None
+
+
+def test_a_code_signs_in_only_once(api_client, sent_codes, member):
+    ask_to_sign_in(api_client)
+    code = code_from(sent_codes)
+    community_sign_in(api_client, code)
+
+    assert community_sign_in(api_client, code).status_code == 400
+
+
+@pytest.mark.parametrize("state", ["not registered", "switched off"])
+def test_only_an_active_member_gets_a_sign_in_code(api_client, sent_codes, member, state):
+    if state == "switched off":
+        member.is_active = False
+        member.save()
+    phone = PHONE if state == "switched off" else "03451234567"
+
+    answer = ask_to_sign_in(api_client, phone)
+
+    assert answer.status_code == 400
+    assert "no account yet" in answer.json()["phone"][0]
+    assert sent_codes == []
+
+
+def test_a_member_who_was_switched_off_after_the_code(api_client, sent_codes, member):
+    ask_to_sign_in(api_client)
+    User.objects.filter(pk=member.pk).update(is_active=False)
+
+    assert community_sign_in(api_client, code_from(sent_codes)).status_code == 400
+    assert services.sign_in_community_member(PHONE, code_from(sent_codes)) is None
+
+
+# ---------- values that make no sense ----------
+
+
+@pytest.mark.parametrize("name", ["12345", "....", "A1"])
+def test_a_name_needs_letters(api_client, sent_codes, member, name):
+    client = APIClient()
+    client.force_authenticate(member)
+
+    answer = client.patch(reverse("auth:me"), {"full_name": name}, format="json")
+
+    assert answer.status_code == 400
+    assert "at least 2 letters" in answer.json()["full_name"][0]
+
+
+def test_a_name_in_urdu_is_fine(member):
+    client = APIClient()
+    client.force_authenticate(member)
+
+    answer = client.patch(reverse("auth:me"), {"full_name": "عبداللہ"}, format="json")
+
+    assert answer.status_code == 200

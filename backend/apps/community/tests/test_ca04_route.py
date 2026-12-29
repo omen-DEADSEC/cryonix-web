@@ -15,6 +15,7 @@ from apps.community import evacuation
 from apps.community.geo import distance_m, walking_minutes
 from apps.community.sample_data import ROUTES
 from apps.monitoring import services
+from apps.places.models import Village
 
 pytestmark = pytest.mark.django_db
 
@@ -61,14 +62,17 @@ def test_the_distance_on_the_ground():
     assert distance_m((73, 36), (73, 37)) == pytest.approx(111_195, rel=0.001)
 
 
-def test_a_plan_that_is_not_approved_gives_no_route(get, village):
+def test_a_plan_that_is_not_approved_gives_no_route(get, village, no_plan):
+    no_plan("Tildas")
     answer = get(village("Tildas"), "route").json()
 
     assert (answer["safe_point"], answer["route"]) == (None, None)
     assert answer["text"].startswith("No approved route")
 
 
-def test_a_village_without_a_plan(get, gupis):
+def test_a_village_without_a_plan(get, gupis, routes):
+    del routes["Gupis"]
+
     assert get(gupis, "route").json()["route"] is None
 
 
@@ -78,6 +82,11 @@ def test_a_route_through_the_flood_zone_is_never_given(get, badswat, routes):
     answer = get(badswat, "route").json()
 
     assert (answer["safe_point"], answer["route"]) == (None, None)
+
+
+def test_every_pilot_village_has_an_approved_route(get):
+    for place in Village.objects.filter(valley__is_pilot=True).select_related("valley"):
+        assert get(place, "route").json()["route"], place.name
 
 
 @pytest.mark.parametrize("name", list(ROUTES))

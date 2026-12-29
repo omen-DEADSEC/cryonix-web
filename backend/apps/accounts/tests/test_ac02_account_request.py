@@ -123,3 +123,25 @@ def test_limits_requests_from_one_address(api_client, form, monkeypatch):
     response = api_client.post(URL, {**form, "email": "person9@akah.org"}, format="json")
 
     assert response.status_code == 429
+
+
+@pytest.mark.parametrize("name", ["12345", "...."])
+def test_the_name_needs_letters(api_client, form, name):
+    answer = api_client.post(URL, {**form, "full_name": name}, format="json")
+
+    assert "at least 2 letters" in answer.json()["full_name"][0]
+
+
+def test_administrators_see_the_request_in_the_dashboard(
+    api_client, client_for, form, admin_user, officer
+):
+    api_client.post(URL, form, format="json")
+
+    seen = client_for(admin_user).get("/api/notifications/").json()
+    assert seen["results"][0]["title"] == "Sana Karim asks for an account"
+    assert seen["results"][0]["link"] == "/users"
+    assert seen["waiting"]["users"] == 1
+
+    seen = client_for(officer).get("/api/notifications/").json()
+    assert seen["results"] == []
+    assert seen["waiting"] == {"review": 0}

@@ -23,6 +23,7 @@ Small commits that each do one thing. Never commit `.env`, model weights, or `no
 | Model loading and inference | `model-service/app/ml/` |
 | React pages | `frontend/src/pages/` |
 | Reusable React components | `frontend/src/components/` |
+| React tests | `frontend/tests/` (Vitest, `npm test`) |
 | API calls from React | `frontend/src/api/` (use the shared `client.js`) |
 
 ## Python (backend, model-service)

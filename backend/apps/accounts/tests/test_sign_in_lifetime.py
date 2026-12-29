@@ -5,8 +5,8 @@ from datetime import timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
 
+from apps.accounts.models import SignInToken
 from apps.accounts.tests.factories import STAFF_PASSWORD, new_test_password
 from apps.audit.models import AuditEntry
 from apps.organisations.models import Organisation
@@ -29,7 +29,7 @@ def status_with(client, token):
 
 
 def make_older(token, days):
-    Token.objects.filter(key=token).update(created=timezone.now() - timedelta(days=days))
+    SignInToken.objects.filter(key=token).update(created=timezone.now() - timedelta(days=days))
 
 
 # ---------- a sign-in ends ----------
@@ -44,12 +44,22 @@ def test_a_sign_in_ends_after_30_days(api_client, officer):
     assert status_with(api_client, token) == 401
 
 
-def test_signing_in_again_gives_30_new_days(api_client, officer):
-    token = sign_in(api_client, officer)
-    make_older(token, 29)
+def test_every_device_has_its_own_sign_in(api_client, officer):
+    office, home = sign_in(api_client, officer), sign_in(api_client, officer)
+    assert office != home
 
-    assert sign_in(api_client, officer) == token
-    assert Token.objects.get(key=token).created > timezone.now() - timedelta(minutes=1)
+    api_client.post(reverse("auth:sign-out"), HTTP_AUTHORIZATION=f"Token {office}")
+
+    assert status_with(api_client, office) == 401
+    assert status_with(api_client, home) == 200
+
+
+def test_sign_ins_that_ended_are_cleared_away(api_client, officer):
+    make_older(sign_in(api_client, officer), 31)
+
+    sign_in(api_client, officer)
+
+    assert officer.sign_ins.count() == 1
 
 
 def test_an_ended_token_is_never_used_again(api_client, officer):
@@ -64,6 +74,7 @@ def test_an_ended_token_is_never_used_again(api_client, officer):
 
 
 def test_password_change_signs_the_other_devices_out(api_client, officer):
+    other = sign_in(api_client, officer)
     old = sign_in(api_client, officer)
 
     answer = api_client.post(
@@ -74,7 +85,22 @@ def test_password_change_signs_the_other_devices_out(api_client, officer):
     )
 
     assert status_with(api_client, old) == 401
+    assert status_with(api_client, other) == 401
     assert status_with(api_client, answer.json()["token"]) == 200
+
+
+def test_the_new_password_must_be_another_one(api_client, officer):
+    token = sign_in(api_client, officer)
+
+    answer = api_client.post(
+        reverse("auth:change-password"),
+        {"current_password": STAFF_PASSWORD, "new_password": STAFF_PASSWORD},
+        format="json",
+        HTTP_AUTHORIZATION=f"Token {token}",
+    )
+
+    assert answer.status_code == 400
+    assert "different" in answer.json()["new_password"][0]
 
 
 # ---------- the Django admin page ----------
