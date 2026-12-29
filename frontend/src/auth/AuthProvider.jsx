@@ -9,6 +9,8 @@ import { clearToken, readToken, saveToken } from './tokenStorage'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
+  // The user chose "Sign out": the next sign-in starts at the home page, not at the page left
+  const [hasLeft, setHasLeft] = useState(false)
   // While a saved token is checked the app waits, so protected pages do not flash the sign-in page.
   const [checking, setChecking] = useState(() => Boolean(readToken()))
   const { setTheme } = useTheme()
@@ -41,8 +43,8 @@ export function AuthProvider({ children }) {
   const signIn = useCallback(async (email, password, keepSignedIn) => {
     const { token, user: signedIn } = await accounts.signIn(email, password)
     saveToken(token, keepSignedIn)
+    setHasLeft(false)
     setUser(signedIn)
-    return signedIn
   }, [])
 
   const signOut = useCallback(async () => {
@@ -50,6 +52,7 @@ export function AuthProvider({ children }) {
       await accounts.signOut()
     } finally {
       clearToken()
+      setHasLeft(true)
       setUser(null)
     }
   }, [])
@@ -58,8 +61,8 @@ export function AuthProvider({ children }) {
   const updateUser = useCallback((changed) => setUser(changed), [])
 
   const value = useMemo(
-    () => ({ user, checking, signIn, signOut, updateUser }),
-    [user, checking, signIn, signOut, updateUser],
+    () => ({ user, checking, hasLeft, signIn, signOut, updateUser }),
+    [user, checking, hasLeft, signIn, signOut, updateUser],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

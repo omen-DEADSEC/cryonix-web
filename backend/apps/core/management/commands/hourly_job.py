@@ -17,8 +17,14 @@ class Command(BaseCommand):
     help = "The hourly job: images, lakes and weather when due, silent nodes, alerts to check."
 
     def handle(self, *args, **options):
-        call_command("fetch_satellite_images", if_due=True, stdout=self.stdout)
-        for code in check_nodes():
-            self.stdout.write(f"Node {code} is silent: officers told.")
-        for code in check_alerts():
-            self.stdout.write(f"Alert {code} is higher than its lake: officers told.")
+        # Each step runs even when the one before it breaks. The error still ends the job, so
+        # that Kubernetes shows it as failed.
+        try:
+            call_command("fetch_satellite_images", if_due=True, stdout=self.stdout)
+        finally:
+            try:
+                for code in check_nodes():
+                    self.stdout.write(f"Node {code} is silent: officers told.")
+            finally:
+                for code in check_alerts():
+                    self.stdout.write(f"Alert {code} is higher than its lake: officers told.")

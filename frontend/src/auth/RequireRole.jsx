@@ -5,11 +5,14 @@ import { useAuth } from './useAuth'
 
 /** Shows the page only to a signed-in user with one of the given roles. */
 export default function RequireRole({ roles, children }) {
-  const { user, checking } = useAuth()
+  const { user, checking, hasLeft } = useAuth()
   const location = useLocation()
 
   if (checking) return null
-  if (!user) return <Navigate to="/sign-in" replace state={{ from: location.pathname }} />
+  if (!user) {
+    const from = `${location.pathname}${location.search}`
+    return <Navigate to="/sign-in" replace state={hasLeft ? null : { from }} />
+  }
   if (!roles.includes(user.role)) return <Navigate to={user.home_path} replace />
   return children
 }

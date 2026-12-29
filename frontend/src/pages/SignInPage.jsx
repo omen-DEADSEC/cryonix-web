@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 
 import { readApiError } from '../api/client'
 import { useAuth } from '../auth/useAuth'
@@ -11,7 +11,6 @@ import TextField from '../components/TextField'
 // AC-04 (FC-17): staff sign in with email and password (Figma W01).
 export default function SignInPage() {
   const { user, checking, signIn } = useAuth()
-  const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState(location.state?.email ?? '') // from account set-up (AC-06)
   const [password, setPassword] = useState('')
@@ -21,7 +20,9 @@ export default function SignInPage() {
   const [busy, setBusy] = useState(false)
 
   if (checking) return null
-  if (user) return <Navigate to={user.home_path} replace />
+  // Signed in: back to the page that asked for it, such as a link in an email. The page itself
+  // sends a role that may not open it to its home.
+  if (user) return <Navigate to={location.state?.from ?? user.home_path} replace />
 
   const submit = async (event) => {
     event.preventDefault()
@@ -29,11 +30,7 @@ export default function SignInPage() {
     setMessage(null)
     setErrors({})
     try {
-      const signedIn = await signIn(email, password, keepSignedIn)
-      // Go back to the page that asked for sign-in, if it belongs to this role.
-      const from = location.state?.from
-      const page = from?.startsWith(signedIn.home_path) ? from : signedIn.home_path
-      await navigate(page, { replace: true })
+      await signIn(email, password, keepSignedIn)
     } catch (failure) {
       const { message: text, fields } = readApiError(failure)
       setErrors(fields)

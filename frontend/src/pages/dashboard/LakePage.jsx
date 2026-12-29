@@ -14,12 +14,14 @@ import WeatherWatch from '../../components/dashboard/WeatherWatch'
 import { areaKm2, formatNumber, signedPercent, whenText } from '../../dashboard/format'
 import { useItem, useValleyOf } from '../../dashboard/hooks'
 
+// The value of a new lake (backend/apps/lakes/models.py)
+const DAM_NOT_KNOWN = 'Not known yet'
 const NOTE_TONES = { normal: 'green', stable: 'green', moving: 'yellow', changed: 'orange' }
 
 // "Moraine-dammed lake · 4,210 m · above Badswat village"
 function subtitleOf(lake) {
   return [
-    `${lake.dam_type} lake`,
+    lake.dam_type === DAM_NOT_KNOWN ? 'Dam type not known yet' : `${lake.dam_type} lake`,
     lake.elevation_m && `${formatNumber(lake.elevation_m)} m`,
     lake.first_village && `above ${lake.first_village} village`,
     `${lake.valley} valley`,
