@@ -1,6 +1,7 @@
 """The lakes above a village in simple words, without technical data (CA-08)."""
 
 from apps.lakes.models import Lake
+from apps.lakes.reviews import waiting_for_review
 from apps.monitoring import services
 from apps.monitoring.sample_data import LEVELS
 
@@ -17,14 +18,31 @@ LEVEL_TEXTS = {
     "watch": "Higher than its past maximum, and the weather can make it grow.",
     "warning": "Dangerous. Follow the alerts for your village.",
 }
+# Raised for another reason than its size: its surroundings moved, or it lost much of its water
+SMALLER_LAKE_TEXTS = {
+    "advisory": "It has changed. It is being watched.",
+    "watch": "It has changed, and the weather can make it dangerous.",
+}
+CHECKED_NAME = "Being checked"
+WAITS_TEXT = "It has changed. The authorities are checking it."
 CHECKED_TEXT = "Levels are checked at every satellite pass, about every 5 days."
 
 
-def _text_of(lake):
-    if lake["level"] in LEVEL_TEXTS:
-        return LEVEL_TEXTS[lake["level"]]
-    growth = lake["growth_30_days_percent"]
-    return "Growing slowly." if growth and growth >= GROWING_PERCENT else "No change."
+def _words_of(lake, waiting):
+    """(level name, text). A lake at Baseline that waits for a review is never called normal."""
+    level = lake["level"]
+    if level in LEVEL_TEXTS:
+        is_large = lake["area_change_percent"] >= 0
+        texts = LEVEL_TEXTS if is_large else {**LEVEL_TEXTS, **SMALLER_LAKE_TEXTS}
+        return LEVEL_NAMES[level], texts[level]
+    if lake["code"] in waiting:
+        return CHECKED_NAME, WAITS_TEXT
+    growth = lake["growth_30_days_percent"] or 0
+    if growth >= GROWING_PERCENT:
+        return LEVEL_NAMES[level], "Growing slowly."
+    if growth <= -GROWING_PERCENT:
+        return LEVEL_NAMES[level], "Getting smaller."
+    return LEVEL_NAMES[level], "No change."
 
 
 def village_lakes(village):
@@ -41,14 +59,18 @@ def village_lakes(village):
         above or valley_lakes,
         key=lambda lake: (-LEVELS.index(lake["level"]), lake["hazard_rank"]),
     )
-    return [
-        {
-            "name": lake["name"],
-            "level": lake["level"],
-            "level_name": LEVEL_NAMES[lake["level"]],
-            "text": _text_of(lake),
-            "updated_at": lake["last_pass_at"],
-            "is_directly_above": bool(above),
-        }
-        for lake in lakes
-    ]
+    waiting = waiting_for_review(village.valley.name)
+    rows = []
+    for lake in lakes:
+        level_name, text = _words_of(lake, waiting)
+        rows.append(
+            {
+                "name": lake["name"],
+                "level": lake["level"],
+                "level_name": level_name,
+                "text": text,
+                "updated_at": lake["last_pass_at"],
+                "is_directly_above": bool(above),
+            }
+        )
+    return rows

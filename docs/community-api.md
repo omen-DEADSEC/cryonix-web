@@ -38,8 +38,18 @@ A village of a valley that is not active gives 404: the app then asks to choose 
 Step 2 answers 202, or 429 with `Retry-After` when the last code is less than a minute old. The
 code is valid for a few minutes (`valid_minutes`) and for 5 tries. Step 3 answers 201 (sign up) or
 200 (sign in) with `{token, user}`. Send `Authorization: Token <token>` after that; it
-ends after 30 days. Each phone has its own token: `POST auth/sign-out/` ends only this one. A
-number that is already registered gets 400 on `phone` at sign-up: offer "Sign in" there.
+ends after 30 days. Each phone has its own token: `POST auth/sign-out/` ends only this one.
+
+Step 2 gives the same answer for every number, so nobody can test whether a number has an account.
+The owner of the phone learns it in step 3, after the right code. Then the answer is 400 with a text
+for the person and `reason` for the app:
+
+| `reason` | Text in | What the app does |
+|---|---|---|
+| `wrong_code` | `code` | Let the person try again, or ask for a new code |
+| `has_account` (sign up) | `phone` | Send the same phone and code to `sign-in/`; no second SMS |
+| `no_account` (sign in) | `phone` | Go to consent and village, then send the same code to `sign-up/` |
+| `blocked` | `phone` | Show the text; the number belongs to a switched-off or a staff account |
 
 ## CA-01 Choose a village
 
@@ -175,8 +185,9 @@ The push message has `type: "all_clear"` and the keys `alert`, `level`, `level_n
 }
 ```
 
-`level` is `baseline` (shown as "Normal"), `advisory`, `watch` or `warning`. This is the level of
-the lake, not an alert for the village. `is_directly_above: false` means that no lake is known
+`level` is `baseline`, `advisory`, `watch` or `warning`. This is the level of
+the lake, not an alert for the village. Always show `level_name` and `text`, not a word of your own: a
+lake at `baseline` is "Normal", but "Being checked" while the authorities look at a change. `is_directly_above: false` means that no lake is known
 right above this village: the title is then "Lakes in your valley".
 
 ## CA-10 Past alerts

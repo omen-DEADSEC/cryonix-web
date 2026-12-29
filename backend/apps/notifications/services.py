@@ -145,6 +145,18 @@ def lake_level_changed(lake, why):
     )
 
 
+def lake_flag_confirmed(lake, reasons):
+    """LM-07: an officer confirmed a danger, and the level was high enough already."""
+    return notify(
+        Notification.Kind.LAKE,
+        f"{lake.code} {lake.name}: {reasons}"[:200],
+        f"{lake.valley.name} valley · Confirmed by an officer. The level stays at "
+        f"{lake.get_level_display()}.",
+        f"/lakes/{lake.code}",
+        lake.valley.name,
+    )
+
+
 def lake_flagged(lake_code, level):
     """Only for the make_test_notice command."""
     lake = monitoring.get_lake(lake_code)

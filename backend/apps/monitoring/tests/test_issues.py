@@ -86,3 +86,16 @@ def test_the_hourly_job_does_everything(officer, capsys, settings):
     printed = capsys.readouterr().out
     assert "Node R-03 is silent" in printed
     assert Notification.objects.filter(kind="node").exists()
+
+
+def test_the_nodes_are_checked_when_the_images_break(officer, monkeypatch):
+    def broken(*args, **options):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr("apps.core.management.commands.hourly_job.call_command", broken)
+    Lake.objects.filter(code="L-001").update(level="advisory")
+
+    with pytest.raises(RuntimeError, match="disk full"):
+        call_command("hourly_job")
+
+    assert OpenIssue.objects.count() == 2  # the silent node and the alert

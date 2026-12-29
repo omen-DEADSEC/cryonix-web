@@ -14,7 +14,7 @@ from apps.places.models import Village
 from .consent import CONSENT_VERSION
 from .models import STAFF_ROLES, AccountRequest, Role, User, phone_validator
 from .roles import allowed_actions
-from .services import community_member, home_path_for
+from .services import SignInResult, home_path_for, minutes_locked, try_current_password
 
 
 def normalise_phone(value: str) -> str:
@@ -99,48 +99,28 @@ class ConsentMixin(serializers.Serializer):
         return value
 
 
-class SendPhoneCodeSerializer(ConsentMixin):
-    phone = serializers.CharField()
-
-    def validate_phone(self, value):
-        phone = normalise_phone(value)
-        if User.objects.filter(phone=phone).exists():
-            raise serializers.ValidationError(
-                "This phone number is already registered. Sign in with it instead."
-            )
-        return phone
-
-
-class CommunitySignUpSerializer(ConsentMixin):
-    phone = serializers.CharField()
-    code = serializers.RegexField(r"^\d{6}$", error_messages={"invalid": "Enter the 6-digit code."})
-    village = serializers.PrimaryKeyRelatedField(
-        queryset=Village.objects.filter(valley__is_pilot=True)
-    )
-
-    def validate_phone(self, value):
-        phone = normalise_phone(value)
-        if User.objects.filter(phone=phone).exists():
-            raise serializers.ValidationError(
-                "This phone number is already registered. Sign in with it instead."
-            )
-        return phone
-
-
 class CommunityPhoneSerializer(serializers.Serializer):
-    """The number of a member who comes back."""
+    """A mobile number. It is not checked here whether the number has an account: that would tell
+    anybody who asks. The answer comes after the code (services.PhoneResult)."""
 
     phone = serializers.CharField()
 
     def validate_phone(self, value):
-        phone = normalise_phone(value)
-        if community_member(phone) is None:
-            raise serializers.ValidationError("This number has no account yet. Sign up first.")
-        return phone
+        return normalise_phone(value)
 
 
 class CommunitySignInSerializer(CommunityPhoneSerializer):
     code = serializers.RegexField(r"^\d{6}$", error_messages={"invalid": "Enter the 6-digit code."})
+
+
+class SendPhoneCodeSerializer(ConsentMixin, CommunityPhoneSerializer):
+    """Sign-up: the consent text is accepted before the number is saved."""
+
+
+class CommunitySignUpSerializer(ConsentMixin, CommunitySignInSerializer):
+    village = serializers.PrimaryKeyRelatedField(
+        queryset=Village.objects.filter(valley__is_pilot=True)
+    )
 
 
 # ---------- AC-04 ----------
@@ -244,7 +224,12 @@ class ChangePasswordSerializer(serializers.Serializer):
     new_password = serializers.CharField(trim_whitespace=False)
 
     def validate_current_password(self, value):
-        if not self.context["user"].check_password(value):
+        result, user = try_current_password(self.context["user"], value)
+        if result == SignInResult.LOCKED:
+            raise serializers.ValidationError(
+                f"Too many wrong tries. Try again in {minutes_locked(user)}."
+            )
+        if result == SignInResult.WRONG:
             raise serializers.ValidationError("Your current password is not right.")
         return value
 

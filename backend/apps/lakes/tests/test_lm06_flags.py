@@ -362,3 +362,49 @@ def test_a_confirmed_loss_keeps_the_level_for_30_days(badswat, officer):
 
     LakeFlag.objects.filter(reason="drop").update(decided_at=at(11, 10))
     assert flag_lakes()[0].reason == "cleared"
+
+
+def test_an_open_loss_waits_longer_than_a_month(tildas):
+    """Nobody decides and the lake stays empty: the flag must not close itself."""
+    before = tildas.measurements.first()
+    measure(tildas, at(12, 20), 0)
+    flag_lakes()
+
+    for month, day in ((1, 10), (1, 25), (3, 1)):
+        measure(tildas, at(month, day, year=2027), 0)
+        flag_lakes()
+
+    flag = open_flags().get()
+    assert (flag.reason, flag.lake) == ("drop", tildas)
+    assert flag.area_from_ha == pytest.approx(before.area_ha)
+    assert flag.compared_from.year == 2026
+
+
+def test_an_open_loss_closes_when_the_water_is_back(tildas):
+    before = tildas.measurements.first().area_ha
+    measure(tildas, at(12, 20), 0)
+    flag_lakes()
+    measure(tildas, at(2, 20, year=2027), before)
+
+    flag_lakes()
+
+    assert not open_flags().exists()
+
+
+def test_a_loss_behind_a_month_of_cloud_is_flagged(tildas):
+    """The result before the newest one is older than the 30 days."""
+    measure(tildas, at(2, 20, year=2027), 1)
+
+    assert flag_lakes()[0].reason == "drop"
+
+
+def test_a_lake_above_its_past_maximum_is_never_suggested_for_baseline(tildas, officer):
+    set_note(tildas, "slope", "moving", date(2026, 12, 15))
+    decide(flag_lakes()[0].pk, officer, True, "Seen.")
+    set_note(tildas, "slope", "stable", date(2026, 12, 20), "No movement detected")
+    measure(tildas, at(12, 20), tildas.past_max_ha * 1.2)
+    assert flag_lakes() == []
+
+    measure(tildas, at(12, 22), tildas.past_max_ha * 0.9)
+
+    assert flag_lakes()[0].reason == "cleared"

@@ -16,7 +16,6 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.accounts import services
 from apps.accounts.consent import CONSENT_VERSION
 from apps.accounts.models import PhoneVerification, Role, SignInToken, User
 from apps.places.models import Valley, Village
@@ -207,16 +206,6 @@ def test_code_stops_after_five_wrong_tries(api_client, sent_codes, pilot_village
     assert not User.objects.filter(phone=PHONE).exists()
 
 
-def test_a_registered_number_cannot_sign_up_again(api_client, sent_codes, pilot_village):
-    send_code(api_client)
-    sign_up(api_client, code_from(sent_codes), pilot_village)
-
-    response = send_code(api_client)
-
-    assert response.status_code == 400
-    assert "already registered" in response.json()["phone"][0]
-
-
 def test_community_members_cannot_sign_in_on_the_web(api_client, sent_codes, pilot_village):
     send_code(api_client)
     sign_up(api_client, code_from(sent_codes), pilot_village)
@@ -275,26 +264,67 @@ def test_a_code_signs_in_only_once(api_client, sent_codes, member):
     assert community_sign_in(api_client, code).status_code == 400
 
 
-@pytest.mark.parametrize("state", ["not registered", "switched off"])
-def test_only_an_active_member_gets_a_sign_in_code(api_client, sent_codes, member, state):
-    if state == "switched off":
-        member.is_active = False
-        member.save()
-    phone = PHONE if state == "switched off" else "03451234567"
+# ---------- what a number tells ----------
 
-    answer = ask_to_sign_in(api_client, phone)
+
+def block(member, how):
+    """A switched-off member, or a staff profile with this number."""
+    change = {"is_active": False} if how == "switched off" else {"role": Role.STAFF}
+    User.objects.filter(pk=member.pk).update(**change)
+
+
+@pytest.mark.parametrize("ask", [send_code, ask_to_sign_in])
+def test_the_answer_never_tells_whether_a_number_has_an_account(
+    api_client, sent_codes, member, ask
+):
+    known, unknown = ask(api_client), ask(api_client, phone="03451234567")
+
+    assert (known.status_code, known.json()) == (unknown.status_code, unknown.json())
+    assert known.status_code == 202
+    assert len(sent_codes) == 2
+
+    known, unknown = ask(api_client), ask(api_client, phone="03451234567")
+    assert known.status_code == unknown.status_code == 429
+
+
+def test_a_registered_number_goes_on_with_sign_in(api_client, sent_codes, member, pilot_village):
+    """The owner of the phone is told after the code, and needs no second SMS."""
+    send_code(api_client)
+    code = code_from(sent_codes)
+
+    answer = sign_up(api_client, code, pilot_village)
 
     assert answer.status_code == 400
-    assert "no account yet" in answer.json()["phone"][0]
-    assert sent_codes == []
+    assert answer.json()["reason"] == "has_account"
+    assert "already registered" in answer.json()["phone"][0]
+    assert community_sign_in(api_client, code).status_code == 200
 
 
-def test_a_member_who_was_switched_off_after_the_code(api_client, sent_codes, member):
+def test_a_number_without_an_account_goes_on_with_sign_up(api_client, sent_codes, pilot_village):
     ask_to_sign_in(api_client)
-    User.objects.filter(pk=member.pk).update(is_active=False)
+    code = code_from(sent_codes)
 
-    assert community_sign_in(api_client, code_from(sent_codes)).status_code == 400
-    assert services.sign_in_community_member(PHONE, code_from(sent_codes)) is None
+    answer = community_sign_in(api_client, code)
+
+    assert answer.status_code == 400
+    assert answer.json()["reason"] == "no_account"
+    assert "Sign up first" in answer.json()["phone"][0]
+    assert sign_up(api_client, code, pilot_village).status_code == 201
+
+
+@pytest.mark.parametrize("how", ["switched off", "staff profile"])
+def test_a_number_that_cannot_be_used_gets_one_clear_answer(
+    api_client, sent_codes, member, pilot_village, how
+):
+    block(member, how)
+    send_code(api_client)
+    code = code_from(sent_codes)
+
+    answers = [sign_up(api_client, code, pilot_village), community_sign_in(api_client, code)]
+
+    for answer in answers:
+        assert answer.status_code == 400
+        assert answer.json()["phone"] == ["This number cannot be used. Ask your administrator."]
 
 
 # ---------- values that make no sense ----------
