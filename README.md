@@ -126,6 +126,8 @@ pre-commit install
 | Python lint / format | `ruff check .` / `ruff format .` |
 | React lint / format | `npm run lint` / `npm run format` (in `frontend/`) |
 | React tests | `npm test` (in `frontend/`) |
+| **Before every push that changes `frontend/`** | `npm run check` (in `frontend/`): the same lint, SonarQube rules, format, tests and build as in Jenkins |
+| **Before every push that changes `backend/`** | `ruff check .`, `ruff format --check .` and `docker compose exec backend pytest` |
 | Logs of one service | `docker compose logs -f backend` |
 | Wipe the local database | `docker compose down -v` (deletes all local data) |
 

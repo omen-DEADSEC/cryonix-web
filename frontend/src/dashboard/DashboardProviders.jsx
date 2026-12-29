@@ -24,15 +24,13 @@ function ValleyProvider({ children }) {
   const [valleys, setValleys] = useState([])
   const [chosenId, setChosenId] = useState(readSavedValley)
 
-  const reloadValleys = useCallback(
-    () =>
-      getValleys()
-        .then(setValleys)
-        .catch(() => {
-          // Keep the list that is shown
-        }),
-    [],
-  )
+  const reloadValleys = useCallback(() => {
+    getValleys()
+      .then(setValleys)
+      .catch(() => {
+        // Keep the list that is shown
+      })
+  }, [])
   useEffect(() => {
     reloadValleys()
   }, [reloadValleys])
@@ -64,20 +62,18 @@ function NotificationsProvider({ children }) {
   const [waiting, setWaiting] = useState({}) // work that waits, by menu item: { review: 2 }
   const [loaded, setLoaded] = useState(false)
 
-  const refresh = useCallback(
-    () =>
-      getNotifications()
-        .then((body) => {
-          setItems(body.results)
-          setUnread(body.unread)
-          setWaiting(body.waiting)
-        })
-        .catch(() => {
-          // Keep what is shown; the next check tries again
-        })
-        .finally(() => setLoaded(true)),
-    [],
-  )
+  const refresh = useCallback(() => {
+    getNotifications()
+      .then((body) => {
+        setItems(body.results)
+        setUnread(body.unread)
+        setWaiting(body.waiting)
+      })
+      .catch(() => {
+        // Keep what is shown; the next check tries again
+      })
+      .finally(() => setLoaded(true))
+  }, [])
 
   useEffect(() => {
     refresh()
@@ -88,14 +84,14 @@ function NotificationsProvider({ children }) {
   const markRead = useCallback(
     async (id) => {
       await markNotificationRead(id)
-      await refresh()
+      refresh()
     },
     [refresh],
   )
 
   const markAllRead = useCallback(async () => {
     await markAllNotificationsRead()
-    await refresh()
+    refresh()
   }, [refresh])
 
   const value = useMemo(
