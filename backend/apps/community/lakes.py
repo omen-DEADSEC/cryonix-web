@@ -1,10 +1,15 @@
 """The lakes above a village in simple words, without technical data (CA-08)."""
 
+from datetime import timedelta
+
+from django.utils import timezone
+
 from apps.lakes.models import Lake
 from apps.lakes.reviews import waiting_for_review
 from apps.monitoring import services
 from apps.monitoring.sample_data import LEVELS
 
+OLD_RESULT = timedelta(days=365)  # an older picture says nothing about the lake of today
 GROWING_PERCENT = 1  # in 30 days; less is within the accuracy of the outline
 
 LEVEL_NAMES = {
@@ -47,8 +52,12 @@ def _words_of(lake, waiting):
 
 def village_lakes(village):
     """The lakes whose water reaches this village first. When none is known, the lakes of the
-    whole valley; `is_directly_above` tells the difference. The most dangerous one is first."""
-    valley_lakes = services.lakes(village.valley.name)
+    whole valley; `is_directly_above` tells the difference. The most dangerous one is first.
+    A lake without a result of the last year is left out: "Normal" could be wrong by now."""
+    since = timezone.now() - OLD_RESULT
+    valley_lakes = [
+        lake for lake in services.lakes(village.valley.name) if lake["last_pass_at"] >= since
+    ]
     codes = set(
         Lake.objects.filter(valley=village.valley, first_village=village.name).values_list(
             "code", flat=True

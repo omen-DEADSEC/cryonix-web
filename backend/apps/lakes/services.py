@@ -17,6 +17,7 @@ from apps.system_settings.services import load_settings
 from .agreement import needs_review
 from .hazard import hazard_factors
 from .models import FetchRun, Lake, LakeMeasurement, SatelliteImage
+from .source import MODEL_SCENES
 
 GROWTH_DAYS = 30
 GROWTH_TOLERANCE_DAYS = 15
@@ -64,13 +65,15 @@ def _growth_30_days(recent):
 
 
 def _newest_optical_pass():
-    """{valley id: time of its newest mapped Sentinel-2 image}"""
-    return dict(
-        SatelliteImage.objects.filter(sensor=SatelliteImage.Sensor.OPTICAL, mapped_at__isnull=False)
-        .order_by()
-        .values_list("valley")
-        .annotate(Max("acquired_at"))
-    )
+    """{(valley id, is it sample data): time of its newest mapped Sentinel-2 image}
+
+    The images of the 2020 import show only parts of a valley: a lake that is missing in one of
+    them was outside the picture, not under cloud."""
+    images = SatelliteImage.objects.filter(
+        sensor=SatelliteImage.Sensor.OPTICAL, mapped_at__isnull=False
+    ).exclude(scene_id__startswith=MODEL_SCENES)
+    newest = images.order_by().values("valley", "is_sample").annotate(at=Max("acquired_at"))
+    return {(row["valley"], row["is_sample"]): row["at"] for row in newest}
 
 
 def _is_under_cloud(result, newest_pass):
@@ -107,7 +110,9 @@ def _row(lake, lakes_in_valley, newest_pass):
         "last_pass_at": passed_at,
         "sensor": newest.image.sensor,
         "sensor_name": newest.image.get_sensor_display(),
-        "is_under_cloud": _is_under_cloud(newest, newest_pass.get(lake.valley_id)),
+        "is_under_cloud": _is_under_cloud(
+            newest, newest_pass.get((lake.valley_id, lake.is_sample))
+        ),
         "is_sample": lake.is_sample,
     }
 

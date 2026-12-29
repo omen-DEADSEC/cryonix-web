@@ -8,6 +8,7 @@ Rules:
   that overlaps no known lake is a new lake with the next free code.
 - Where cloud hides a lake in the Sentinel-2 image, or there is no Sentinel-2 image, the
   Sentinel-1 radar image of the same days is used. With neither, the last result stays.
+- Sample images concern only sample lakes, and real images only real lakes.
 - Mapping never changes a level: only an officer's review does (LM-06, LM-07).
 """
 
@@ -43,10 +44,13 @@ def is_under_cloud(outline, image):
     return hidden >= settings.LAKE_CLOUD_LIMIT
 
 
-def _known_lakes(valley):
-    """[(lake, its newest outline with water)] of the valley. Only that outline is read."""
+def _known_lakes(image):
+    """[(lake, its newest outline with water)] that this image can show: the lakes of its valley,
+    sample or real like the image. Only that outline is read."""
     newest = (
-        LakeMeasurement.objects.filter(lake__valley=valley, area_ha__gt=0)
+        LakeMeasurement.objects.filter(
+            lake__valley=image.valley, lake__is_sample=image.is_sample, area_ha__gt=0
+        )
         .order_by("lake_id", "-image__acquired_at")
         .distinct("lake_id")
         .select_related("lake")
@@ -76,7 +80,7 @@ def _owner(outline, known):
     return lake if area > 0 else None
 
 
-def _next_code():
+def next_code():
     # Longest code first: L-1000 comes after L-999
     codes = Lake.objects.order_by(Length("code").desc(), "-code").values_list("code", flat=True)
     last = codes.first()
@@ -85,7 +89,7 @@ def _next_code():
 
 
 def _add_lake(outline, image):
-    code = _next_code()
+    code = next_code()
     return Lake.objects.create(
         code=code,
         name=f"New lake {code}",
@@ -123,7 +127,7 @@ def _lakes_in(image):
     without water in the image is in the result too, with an empty outline. A lake counts as
     hidden when cloud covers its outline in the image or its last known one: half a lake beside
     a cloud must not look like a lake that lost half its water."""
-    known = [(lake, shape, shape.extent) for lake, shape in _known_lakes(image.valley)]
+    known = [(lake, shape, shape.extent) for lake, shape in _known_lakes(image)]
     hidden = {lake for lake, shape, _ in known if is_under_cloud(shape, image)}
     seen_before = _seen_before(image)
     found = {lake: NO_WATER for lake, _, _ in known if lake.pk in seen_before}
