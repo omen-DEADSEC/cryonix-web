@@ -89,7 +89,7 @@ NODES = [
     },
 ]
 
-# `message` is what the villages received.
+# `message` is what the villages received, `all_clear_message` what they got at `closed_at`.
 # Delivery: share of people reached per channel, per village, for each alert sent.
 ALERTS = [
     {
@@ -113,9 +113,26 @@ ALERTS = [
         "level": "advisory",
         "sent_at": _at(date(2026, 11, 30), 15, 5),
         "message": "The lake above your village is larger than before. Stay informed.",
+        "closed_at": _at(date(2026, 12, 1), 9, 30),
+        "all_clear_message": "The danger has passed. Wait for local guidance before returning.",
         "lake": "L-002",
         "delivery": [
             {"village": "Immit", "lora": 100, "app": 55, "cell": 86},
+        ],
+    },
+    {
+        "code": "A-0008",
+        "status": "closed",
+        "valley": "Ghizer",
+        "level": "watch",
+        "sent_at": _at(date(2026, 10, 18), 16, 20),
+        "message": "Heat wave and lake growth. Be ready to move to your safe point.",
+        "closed_at": _at(date(2026, 10, 19), 8, 5),
+        "all_clear_message": "The danger has passed. Wait for local guidance before returning.",
+        "lake": "L-003",
+        "delivery": [
+            {"village": "Tildas", "lora": 100, "app": 61, "cell": 90},
+            {"village": "Rawshan", "lora": 94, "app": 57, "cell": 87},
         ],
     },
     {
@@ -215,6 +232,22 @@ EVACUATION = [
         "assembly_point": "Tildas ridge",
     },
     {
+        "valley": "Ghizer",
+        "village": "Rawshan",
+        "households": 70,
+        "time_margin_min": 11,
+        "route": "Terrace steps",
+        "assembly_point": "Rawshan upper terrace",
+    },
+    {
+        "valley": "Ghizer",
+        "village": "Gupis",
+        "households": 180,
+        "time_margin_min": 40,
+        "route": "School lane",
+        "assembly_point": "Gupis polo ground",
+    },
+    {
         "valley": "Chitral",
         "village": "Golen",
         "households": 140,
@@ -232,50 +265,26 @@ EVACUATION = [
     },
 ]
 
+# Capacity comes from the shelter of the same name, households from the plans (services.py).
 ASSEMBLY_POINTS = [
-    {
-        "valley": "Ghizer",
-        "name": "Badswat school ground",
-        "status": "existing",
-        "capacity": 400,
-        "households_served": 86,
-    },
-    {
-        "valley": "Ghizer",
-        "name": "Tildas ridge",
-        "status": "proposed",
-        "capacity": 300,
-        "households_served": 65,
-    },
-    {
-        "valley": "Ghizer",
-        "name": "Ishkoman polo ground",
-        "status": "existing",
-        "capacity": 900,
-        "households_served": 184,
-    },
-    {
-        "valley": "Chitral",
-        "name": "Golen high school",
-        "status": "existing",
-        "capacity": 600,
-        "households_served": 140,
-    },
-    {
-        "valley": "Chitral",
-        "name": "Booni college ground",
-        "status": "proposed",
-        "capacity": 1200,
-        "households_served": 210,
-    },
+    {"valley": "Ghizer", "name": "Badswat school ground", "status": "existing"},
+    {"valley": "Ghizer", "name": "Immit jamatkhana hill", "status": "existing"},
+    {"valley": "Ghizer", "name": "Ishkoman polo ground", "status": "existing"},
+    {"valley": "Ghizer", "name": "Tildas ridge", "status": "existing"},
+    {"valley": "Ghizer", "name": "Rawshan upper terrace", "status": "proposed"},
+    {"valley": "Ghizer", "name": "Gupis polo ground", "status": "existing"},
+    {"valley": "Chitral", "name": "Golen high school", "status": "existing"},
+    {"valley": "Chitral", "name": "Booni college ground", "status": "proposed"},
 ]
 
 # Shelters with a people counter at the door (live occupancy comes with the Shelter epic).
 SHELTERS = [
     {
         "valley": "Ghizer",
+        "code": "S-01",
         "name": "Badswat school ground",
         "village": "Badswat",
+        "facilities": ["Drinking water", "Toilets", "First aid"],
         "capacity": 400,
         "inside_now": 64,
         "counter_online": True,
@@ -284,8 +293,10 @@ SHELTERS = [
     },
     {
         "valley": "Ghizer",
+        "code": "S-02",
         "name": "Immit jamatkhana hill",
         "village": "Immit",
+        "facilities": ["Drinking water", "Blankets"],
         "capacity": 150,
         "inside_now": 140,
         "counter_online": True,
@@ -294,8 +305,10 @@ SHELTERS = [
     },
     {
         "valley": "Ghizer",
+        "code": "S-03",
         "name": "Ishkoman polo ground",
         "village": "Ishkoman",
+        "facilities": ["Drinking water", "Toilets", "Space for animals"],
         "capacity": 900,
         "inside_now": 0,
         "counter_online": True,
@@ -304,8 +317,10 @@ SHELTERS = [
     },
     {
         "valley": "Ghizer",
+        "code": "S-04",
         "name": "Tildas ridge",
         "village": "Tildas",
+        "facilities": ["Tents"],
         "capacity": 120,
         "inside_now": 120,
         "counter_online": False,
@@ -313,9 +328,35 @@ SHELTERS = [
         "lng": 73.356,
     },
     {
+        "valley": "Ghizer",
+        "code": "S-07",
+        "name": "Rawshan upper terrace",
+        "village": "Rawshan",
+        "facilities": ["Tents", "Drinking water"],
+        "capacity": 250,
+        "inside_now": 0,
+        "counter_online": True,
+        "lat": 36.250,
+        "lng": 73.331,
+    },
+    {
+        "valley": "Ghizer",
+        "code": "S-08",
+        "name": "Gupis polo ground",
+        "village": "Gupis",
+        "facilities": ["Drinking water", "Toilets", "Electricity"],
+        "capacity": 800,
+        "inside_now": 0,
+        "counter_online": True,
+        "lat": 36.233,
+        "lng": 73.448,
+    },
+    {
         "valley": "Chitral",
+        "code": "S-05",
         "name": "Golen high school",
         "village": "Golen",
+        "facilities": ["Drinking water", "Toilets", "First aid", "Electricity"],
         "capacity": 600,
         "inside_now": 210,
         "counter_online": True,
@@ -324,8 +365,10 @@ SHELTERS = [
     },
     {
         "valley": "Chitral",
+        "code": "S-06",
         "name": "Booni college ground",
         "village": "Booni",
+        "facilities": ["Drinking water", "Toilets", "Electricity"],
         "capacity": 1200,
         "inside_now": 0,
         "counter_online": True,

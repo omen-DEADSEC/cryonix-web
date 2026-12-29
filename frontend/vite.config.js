@@ -17,6 +17,14 @@ export default defineConfig({
     // The satellite map (maplibre-gl, ~1 MB) is its own chunk, loaded only on the public page.
     chunkSizeWarningLimit: 1200,
   },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    include: ['tests/**/*.test.{js,jsx}'],
+    setupFiles: 'tests/setup.js',
+    // jsdom has no storage for a page without an address
+    environmentOptions: { jsdom: { url: 'http://localhost' } },
+  },
   server: {
     port: 5173,
     watch: process.env.VITE_USE_POLLING === 'true' ? { usePolling: true, interval: 300 } : {},

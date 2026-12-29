@@ -25,10 +25,11 @@ class Report:
 
 
 def _lake_rows(valley, start, end):
+    """The last result of every lake inside the period. Level and rank have no history, so the
+    report calls them "now"."""
     return [
         {**lake, "level": lake["level"].title(), "last_pass": lake["last_pass"].isoformat()}
-        for lake in monitoring.lakes(valley)
-        if start <= lake["last_pass"] <= end
+        for lake in monitoring.lakes_in_period(valley, start, end)
     ]
 
 
@@ -98,14 +99,14 @@ REPORTS = {
         Report(
             "lake-status",
             "Lake status report",
-            "All lakes with level, area change and hazard rank",
+            "The last area of each lake in the period, with its level and hazard rank now",
             (
                 ("Lake", "code"),
                 ("Name", "name"),
-                ("Level", "level"),
+                ("Level now", "level"),
                 ("Area (ha)", "area_ha"),
                 ("Change vs past max (%)", "area_change_percent"),
-                ("Hazard rank", "hazard_rank"),
+                ("Hazard rank now", "hazard_rank"),
                 ("Last satellite pass", "last_pass"),
             ),
             _lake_rows,

@@ -11,9 +11,8 @@ from datetime import timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
 
-from apps.accounts.models import Role, User
+from apps.accounts.models import Role, SignInToken, User
 from apps.accounts.tests.factories import STAFF_PASSWORD
 
 pytestmark = pytest.mark.django_db
@@ -71,7 +70,7 @@ def test_sign_out_ends_the_token(api_client, officer):
 
     assert api_client.post(reverse("auth:sign-out")).status_code == 204
     assert api_client.get(reverse("auth:me")).status_code == 401
-    assert not Token.objects.exists()
+    assert not SignInToken.objects.exists()
 
 
 def test_records_the_time_of_sign_in(api_client, officer):

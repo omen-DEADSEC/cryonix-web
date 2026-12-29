@@ -1,4 +1,4 @@
-"""Notifications for dashboard users (DR-04): a flagged lake or a silent node."""
+"""Notifications for dashboard users (DR-04): lakes, alerts, silent nodes, account requests."""
 
 from django.conf import settings
 from django.db import models
@@ -8,6 +8,7 @@ class Notification(models.Model):
     class Kind(models.TextChoices):
         LAKE = "lake", "Lake"
         NODE = "node", "Network"
+        ACCOUNT = "account", "Account request"
 
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"

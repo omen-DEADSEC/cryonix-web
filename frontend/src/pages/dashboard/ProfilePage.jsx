@@ -41,7 +41,7 @@ export default function ProfilePage() {
   const [notice, setNotice] = useState(null)
 
   const openItem = async (notice) => {
-    navigate(notice.link)
+    await navigate(notice.link)
     if (!notice.is_read) await markRead(notice.id)
   }
 
@@ -59,7 +59,7 @@ export default function ProfilePage() {
 
   const leave = async () => {
     await signOut()
-    navigate('/sign-in', { replace: true })
+    await navigate('/sign-in', { replace: true })
   }
 
   return (

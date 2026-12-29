@@ -10,8 +10,8 @@ from datetime import datetime, timedelta
 
 import pytest
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 
+from apps.accounts.models import SignInToken
 from apps.accounts.tests.factories import STAFF_PASSWORD, new_test_password
 
 pytestmark = pytest.mark.django_db
@@ -96,7 +96,7 @@ def test_new_password_must_be_strong(api_client, officer, mailoutbox):
 
 
 def test_reset_unlocks_the_account_and_signs_out_everywhere(api_client, officer, mailoutbox):
-    Token.objects.create(user=officer)
+    SignInToken.objects.create(user=officer)
     for _ in range(5):
         api_client.post(
             reverse("auth:sign-in"),
@@ -109,7 +109,7 @@ def test_reset_unlocks_the_account_and_signs_out_everywhere(api_client, officer,
 
     officer.refresh_from_db()
     assert officer.locked_until is None
-    assert not Token.objects.filter(user=officer).exists()
+    assert not SignInToken.objects.filter(user=officer).exists()
     sign_in = api_client.post(
         reverse("auth:sign-in"),
         {"email": "officer@gbdma.gov.pk", "password": NEW_PASSWORD},

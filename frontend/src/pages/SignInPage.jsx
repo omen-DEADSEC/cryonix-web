@@ -32,7 +32,8 @@ export default function SignInPage() {
       const signedIn = await signIn(email, password, keepSignedIn)
       // Go back to the page that asked for sign-in, if it belongs to this role.
       const from = location.state?.from
-      navigate(from?.startsWith(signedIn.home_path) ? from : signedIn.home_path, { replace: true })
+      const page = from?.startsWith(signedIn.home_path) ? from : signedIn.home_path
+      await navigate(page, { replace: true })
     } catch (failure) {
       const { message: text, fields } = readApiError(failure)
       setErrors(fields)

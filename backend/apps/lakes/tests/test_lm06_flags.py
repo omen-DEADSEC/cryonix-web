@@ -218,7 +218,7 @@ def test_an_old_change_is_not_flagged_again_after_the_return_to_baseline(immit, 
 
 def test_warning_is_not_touched():
     golen = Lake.objects.get(code="L-004")
-    measure(golen, at(12, 20), 9.0)
+    measure(golen, at(12, 20), 15.0)
 
     assert flag_lakes() == []
 
@@ -253,3 +253,112 @@ def test_a_problem_with_the_flags_does_not_stop_the_job(fake_source, monkeypatch
     assert run.status == FetchRun.Status.PROBLEMS
     assert "Lakes not checked for changes yet" in run.problems[0]
     assert "secret" not in run.problems[0]
+
+
+# ---------- every reason counts by itself ----------
+
+
+def test_a_flag_names_every_reason(tildas):
+    measure(tildas, at(12, 20), 4.9)
+    set_note(tildas, "slope", "moving", date(2026, 12, 15))
+
+    (flag,) = flag_lakes()
+
+    assert flag.reason_names == "Area above past maximum · Surroundings changed"
+    assert flag.reasons == {"area": "2026-12-20", "surroundings": "2026-12-15"}
+    assert "+6.5%" in flag.text and "Slow movement detected" in flag.text
+
+
+def test_a_rejected_area_does_not_hide_a_moving_slope(tildas, officer):
+    measure(tildas, at(12, 20), 4.9)
+    decide(flag_lakes()[0].pk, officer, False, "Snow at the shore.")
+    set_note(tildas, "slope", "moving", date(2026, 12, 15))  # older than the rejected image
+
+    (flag,) = flag_lakes()
+
+    assert flag.reason_names == "Surroundings changed"
+
+
+def test_the_officers_hear_about_a_second_reason(tildas, officer):
+    measure(tildas, at(12, 20), 4.9)
+    flag_lakes()
+    set_note(tildas, "slope", "moving", date(2026, 12, 21))
+
+    assert flag_lakes() == []  # the same flag
+    assert flag_lakes() == []
+
+    assert open_flags().get().reasons.keys() == {"area", "surroundings"}
+    assert Notification.objects.filter(recipient=officer).count() == 2
+
+
+def test_a_lake_raised_for_two_reasons_is_cleared_when_both_are_gone(tildas, officer):
+    measure(tildas, at(12, 20), 4.9)
+    set_note(tildas, "slope", "moving", date(2026, 12, 15))
+    decide(flag_lakes()[0].pk, officer, True, "Both seen.")
+    measure(tildas, at(12, 22), 4.5)
+    assert flag_lakes() == []  # the slope still moves
+
+    set_note(tildas, "slope", "stable", date(2026, 12, 22), "No movement detected")
+
+    assert flag_lakes()[0].reason == "cleared"
+
+
+# ---------- a sudden loss of water ----------
+
+
+@pytest.mark.parametrize("code", ["L-001", "L-002", "L-003", "L-004"])  # Watch down to Warning
+def test_a_sudden_loss_of_water_is_flagged_at_every_level(code):
+    lake = Lake.objects.get(code=code)
+    before = lake.measurements.first().area_ha
+    measure(lake, at(12, 20), before * 0.5)
+
+    (flag,) = flag_lakes()
+
+    assert (flag.lake, flag.reason, flag.suggested_level) == (lake, "drop", "advisory")
+    assert flag.text.startswith("50% smaller than on")
+    assert flag.area_from_ha == pytest.approx(before)
+
+
+def test_a_lake_without_water_is_flagged(tildas):
+    measure(tildas, at(12, 20), 0)
+
+    assert flag_lakes()[0].text.startswith("No water seen since")
+
+
+def test_a_small_loss_is_not_flagged(tildas):
+    measure(tildas, at(12, 20), 3.5)
+
+    assert flag_lakes() == []
+
+
+def test_the_loss_stays_in_the_queue_until_an_officer_decides(tildas):
+    measure(tildas, at(12, 20), 1)
+    flag_lakes()
+    measure(tildas, at(12, 25), 1)
+    flag_lakes()
+
+    assert open_flags().get().reason == "drop"
+
+
+def test_a_decided_loss_is_not_asked_again(tildas, officer):
+    measure(tildas, at(12, 20), 2)
+    decide(flag_lakes()[0].pk, officer, False, "Ice on the lake.")
+    measure(tildas, at(12, 25), 2)
+    assert flag_lakes() == []
+
+    measure(tildas, at(12, 27), 1)
+
+    assert flag_lakes()[0].reason == "drop"
+
+
+def test_a_confirmed_loss_keeps_the_level_for_30_days(badswat, officer):
+    """The lake is small now, but it may have burst: neither the weather nor the smaller area
+    lowers the level."""
+    measure(badswat, at(12, 20), 3)
+    lake = decide(flag_lakes()[0].pk, officer, True, "Flood seen in the valley.")
+
+    assert lake.level == "watch"
+    assert flag_lakes() == []
+
+    LakeFlag.objects.filter(reason="drop").update(decided_at=at(11, 10))
+    assert flag_lakes()[0].reason == "cleared"

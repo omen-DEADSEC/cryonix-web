@@ -7,6 +7,7 @@ from apps.organisations.models import Organisation
 
 from .administration import account_status
 from .models import STAFF_ROLES, AccountRequest, User
+from .serializers import check_name
 
 ROLE_CHOICES = [(role.value, role.label) for role in STAFF_ROLES]
 
@@ -74,7 +75,7 @@ class InviteSerializer(serializers.Serializer):
         return email
 
     def validate_full_name(self, value):
-        return " ".join(value.split())
+        return check_name(value)
 
 
 class ApproveSerializer(serializers.Serializer):

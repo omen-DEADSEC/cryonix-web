@@ -1,7 +1,9 @@
 """Turns the water outlines of an image into lake measurements (LM-02, LM-03).
 
 Rules:
-- An outline below the minimum size is left out.
+- An outline below the minimum size is left out, unless it belongs to a known lake.
+- A known lake that a clear image does not show any more gets a result with area 0. It may have
+  burst, so flags.py asks an officer to look at it.
 - An outline that overlaps a known lake belongs to that lake, so a lake keeps its code. Water
   that overlaps no known lake is a new lake with the next free code.
 - Where cloud hides a lake in the Sentinel-2 image, or there is no Sentinel-2 image, the
@@ -18,10 +20,13 @@ from django.db import transaction
 from django.db.models.functions import Length
 from django.utils import timezone
 
+from apps.notifications.services import new_lakes_found
+
 from .models import Lake, LakeMeasurement, SatelliteImage
 from .source import Water, get_source
 
 EQUAL_AREA_SRID = 6933  # world map projection that keeps areas true
+NO_WATER = Water(outline=MultiPolygon(srid=4326))
 OPTICAL = SatelliteImage.Sensor.OPTICAL
 RADAR = SatelliteImage.Sensor.RADAR
 
@@ -32,16 +37,16 @@ def area_ha(outline):
 
 
 def is_under_cloud(outline, image):
-    if not image.clouds:
+    if not image.clouds or outline.empty:
         return False
     hidden = outline.intersection(image.clouds).area / outline.area
     return hidden >= settings.LAKE_CLOUD_LIMIT
 
 
 def _known_lakes(valley):
-    """[(lake, its newest outline)] of the valley. Only the newest outline is read."""
+    """[(lake, its newest outline with water)] of the valley. Only that outline is read."""
     newest = (
-        LakeMeasurement.objects.filter(lake__valley=valley)
+        LakeMeasurement.objects.filter(lake__valley=valley, area_ha__gt=0)
         .order_by("lake_id", "-image__acquired_at")
         .distinct("lake_id")
         .select_related("lake")
@@ -103,35 +108,61 @@ def _join(parts):
     )
 
 
+def _seen_before(image):
+    """The lakes that already had a result before this image was taken."""
+    earlier = LakeMeasurement.objects.filter(
+        lake__valley=image.valley, image__acquired_at__lt=image.acquired_at
+    )
+    return set(earlier.order_by().values_list("lake", flat=True).distinct())
+
+
 def _lakes_in(image):
-    """{lake: Water} for the water in the image that is large enough. Parts of one lake
-    are joined; new lakes are added unless cloud touches them."""
+    """({lake: Water}, the lakes that cloud hides in this image).
+
+    Parts of one lake are joined; new lakes are added unless cloud touches them. A known lake
+    without water in the image is in the result too, with an empty outline. A lake counts as
+    hidden when cloud covers its outline in the image or its last known one: half a lake beside
+    a cloud must not look like a lake that lost half its water."""
     known = [(lake, shape, shape.extent) for lake, shape in _known_lakes(image.valley)]
-    parts = {}
+    hidden = {lake for lake, shape, _ in known if is_under_cloud(shape, image)}
+    seen_before = _seen_before(image)
+    found = {lake: NO_WATER for lake, _, _ in known if lake.pk in seen_before}
+    parts, new_lakes = {}, []
     for water in get_source().outlines(image):
         outline = water.outline
-        if area_ha(outline) < settings.LAKE_MIN_AREA_HA:
-            continue
         lake = _owner(outline, known)
         if lake is None:
-            if is_under_cloud(outline, image):
+            if area_ha(outline) < settings.LAKE_MIN_AREA_HA or is_under_cloud(outline, image):
                 continue
             lake = _add_lake(outline, image)
+            new_lakes.append(lake)
             known.append((lake, outline, outline.extent))
         parts.setdefault(lake, []).append(water)
-    return {lake: _join(found) for lake, found in parts.items()}
+    found |= {lake: _join(waters) for lake, waters in parts.items()}
+    hidden |= {lake for lake, water in found.items() if is_under_cloud(water.outline, image)}
+    if new_lakes:
+        new_lakes_found(image.valley, new_lakes)
+    return found, hidden
 
 
-def _save(lake, image, water):
-    LakeMeasurement.objects.update_or_create(
-        lake=lake,
-        image=image,
-        defaults={
-            "outline": water.outline,
-            "area_ha": area_ha(water.outline),
-            "agreement_percent": water.agreement_percent,
-            "uncertain": water.uncertain,
-        },
+def _save(image, waters):
+    """`waters`: {lake: Water}. Mapping an image again replaces its results."""
+    results = [
+        LakeMeasurement(
+            lake=lake,
+            image=image,
+            outline=water.outline,
+            area_ha=area_ha(water.outline),
+            agreement_percent=water.agreement_percent,
+            uncertain=water.uncertain,
+        )
+        for lake, water in waters.items()
+    ]
+    LakeMeasurement.objects.bulk_create(
+        results,
+        update_conflicts=True,
+        unique_fields=["lake", "image"],
+        update_fields=["outline", "area_ha", "agreement_percent", "uncertain"],
     )
 
 
@@ -141,12 +172,8 @@ def _near(image):
 
 
 def _map_optical(image):
-    hidden = []
-    for lake, water in _lakes_in(image).items():
-        if is_under_cloud(water.outline, image):
-            hidden.append(lake)
-        else:
-            _save(lake, image, water)
+    found, hidden = _lakes_in(image)
+    _save(image, {lake: water for lake, water in found.items() if lake not in hidden})
     if hidden:
         _use_radar_for(hidden, image)
 
@@ -165,10 +192,8 @@ def _use_radar_for(lakes, image):
     )
     if nearest is None:
         return
-    found = _lakes_in(nearest)
-    for lake in lakes:
-        if lake in found:
-            _save(lake, nearest, found[lake])
+    found, _ = _lakes_in(nearest)
+    _save(nearest, {lake: found[lake] for lake in lakes if lake in found})
 
 
 def _map_radar(image):
@@ -181,9 +206,15 @@ def _map_radar(image):
     )
     seen = Counter(LakeMeasurement.objects.filter(image__in=optical).values_list("lake", flat=True))
     optical_images = optical.count()
-    for lake, water in _lakes_in(image).items():
-        if optical_images == 0 or seen[lake.pk] < optical_images:
-            _save(lake, image, water)
+    found, _ = _lakes_in(image)
+    _save(
+        image,
+        {
+            lake: water
+            for lake, water in found.items()
+            if optical_images == 0 or seen[lake.pk] < optical_images
+        },
+    )
 
 
 @transaction.atomic
