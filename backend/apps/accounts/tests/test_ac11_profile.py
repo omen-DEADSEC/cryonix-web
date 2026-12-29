@@ -166,3 +166,19 @@ def test_switching_a_type_back_on(client_for, officer):
     notifications.node_silent("R-03")
 
     assert Notification.objects.filter(recipient=officer, kind="node").exists()
+
+
+def test_wrong_current_passwords_lock_the_account(client_for, staff_user):
+    client = client_for(staff_user)
+    body = {"current_password": "not-it", "new_password": new_test_password()}
+    for _ in range(4):
+        assert "not right" in client.post(PASSWORD_URL, body).json()["current_password"][0]
+
+    locked = client.post(PASSWORD_URL, body)
+    right = client.post(PASSWORD_URL, {**body, "current_password": STAFF_PASSWORD})
+
+    for answer in (locked, right):
+        assert answer.status_code == 400
+        assert "Try again in 15 minutes" in answer.json()["current_password"][0]
+    staff_user.refresh_from_db()
+    assert staff_user.is_locked and staff_user.check_password(STAFF_PASSWORD)

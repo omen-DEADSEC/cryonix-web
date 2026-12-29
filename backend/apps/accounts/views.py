@@ -4,7 +4,7 @@
 /api/accounts/community/consent/      GET   AC-03 consent text shown before the number is saved
 /api/accounts/community/send-code/    POST  AC-03 send a one-time code by SMS
 /api/accounts/community/sign-up/      POST  AC-03 confirm the code and create the account
-/api/accounts/community/sign-in/code/ POST  AC-03 send a code to a number that has an account
+/api/accounts/community/sign-in/code/ POST  AC-03 send a code to sign in again
 /api/accounts/community/sign-in/      POST  AC-03 confirm the code and sign in again
 /api/auth/sign-in/                    POST  AC-04 staff sign in with email and password
 /api/auth/sign-out/                   POST  AC-04 end the sign-in of this device
@@ -15,10 +15,7 @@
 /api/auth/password-reset/confirm/     POST  AC-05 set the new password with the link
 """
 
-import math
-
 from django.conf import settings
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -86,7 +83,7 @@ class ConsentView(PublicAPIView):
         return Response({"version": CONSENT_VERSION, "text": CONSENT_TEXT})
 
 
-def _send_code(phone, consent_version):
+def _send_code(phone, consent_version=""):
     try:
         services.send_phone_code(phone, consent_version)
     except services.CodeTooSoonError as error:
@@ -104,11 +101,25 @@ def _send_code(phone, consent_version):
     )
 
 
-def _wrong_code():
-    return Response(
-        {"code": ["The code is wrong or has ended. Ask for a new code."]},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
+# Answers after the code step, by field
+PHONE_ERRORS = {
+    services.PhoneResult.WRONG_CODE: {
+        "code": ["The code is wrong or has ended. Ask for a new code."]
+    },
+    services.PhoneResult.HAS_ACCOUNT: {
+        "phone": ["This phone number is already registered. Sign in with it instead."]
+    },
+    services.PhoneResult.NO_ACCOUNT: {"phone": ["This number has no account yet. Sign up first."]},
+    services.PhoneResult.BLOCKED: {
+        "phone": ["This number cannot be used. Ask your administrator."]
+    },
+}
+
+
+def _phone_answer(result, user, success):
+    if result == services.PhoneResult.OK:
+        return _signed_in_response(user, success)
+    return Response({**PHONE_ERRORS[result], "reason": result}, status.HTTP_400_BAD_REQUEST)
 
 
 class SendPhoneCodeView(PublicAPIView):
@@ -128,22 +139,21 @@ class CommunitySignUpView(PublicAPIView):
         serializer = CommunitySignUpSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        user = services.sign_up_community_member(
+        result, user = services.sign_up_community_member(
             data["phone"], data["code"], data["village"], data["consent_version"]
         )
-        return _signed_in_response(user, status.HTTP_201_CREATED) if user else _wrong_code()
+        return _phone_answer(result, user, status.HTTP_201_CREATED)
 
 
 class SignInCodeView(PublicAPIView):
-    """A code for a number that already has an account: a new phone, or a sign-in that ended."""
+    """A code to sign in again: a new phone, or a sign-in that ended."""
 
     throttle_scope = "phone_code"
 
     def post(self, request):
         serializer = CommunityPhoneSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        phone = serializer.validated_data["phone"]
-        return _send_code(phone, services.community_member(phone).consent_version)
+        return _send_code(serializer.validated_data["phone"])
 
 
 class CommunitySignInView(PublicAPIView):
@@ -153,8 +163,8 @@ class CommunitySignInView(PublicAPIView):
         serializer = CommunitySignInSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        user = services.sign_in_community_member(data["phone"], data["code"])
-        return _signed_in_response(user) if user else _wrong_code()
+        result, user = services.sign_in_community_member(data["phone"], data["code"])
+        return _phone_answer(result, user, status.HTTP_200_OK)
 
 
 # ---------- AC-04 ----------
@@ -170,11 +180,10 @@ class SignInView(PublicAPIView):
             serializer.validated_data["email"], serializer.validated_data["password"]
         )
         if result == services.SignInResult.LOCKED:
-            minutes = math.ceil((user.locked_until - timezone.now()).total_seconds() / 60)
             return Response(
                 {
-                    "detail": "Too many wrong tries. Your account is locked for "
-                    f"{minutes} more minute{'s' if minutes != 1 else ''}.",
+                    "detail": "Too many wrong tries. Your account is locked. Try again in "
+                    f"{services.minutes_locked(user)}.",
                     "code": "locked",
                 },
                 status=status.HTTP_403_FORBIDDEN,

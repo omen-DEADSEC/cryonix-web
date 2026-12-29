@@ -6,7 +6,9 @@ Acceptance criteria:
 
 import pytest
 
+from apps.lakes.flags import flag_lakes
 from apps.lakes.models import Lake
+from apps.lakes.tests.factories import at, measure
 
 pytestmark = pytest.mark.django_db
 
@@ -47,7 +49,10 @@ def test_there_is_no_technical_data(get, badswat):
     ],
 )
 def test_every_level_in_simple_words(get, village, level, name, text):
-    Lake.objects.filter(code="L-003").update(level=level)
+    lake = Lake.objects.get(code="L-003")
+    Lake.objects.filter(pk=lake.pk).update(
+        level=level, past_max_ha=lake.measurements.first().area_ha
+    )
 
     (lake,) = lakes(get, village("Tildas"))
 
@@ -77,3 +82,30 @@ def test_it_works_without_internet_too(get, badswat):
 
 def test_how_often_the_levels_are_checked(get, badswat):
     assert "satellite pass" in get(badswat, "lakes").json()["text"]
+
+
+def test_a_lake_that_waits_for_review_is_not_called_normal(get, village):
+    measure(Lake.objects.get(code="L-003"), at(12, 20), 0)
+    flag_lakes()
+
+    (lake,) = lakes(get, village("Tildas"))
+
+    assert (lake["level"], lake["level_name"]) == ("baseline", "Being checked")
+    assert lake["text"] == "It has changed. The authorities are checking it."
+
+
+def test_a_normal_lake_that_shrinks(get, village):
+    lake = Lake.objects.get(code="L-003")
+    newest = lake.measurements.order_by("-image__acquired_at").first()
+    newest.area_ha *= 0.95
+    newest.save()
+
+    assert lakes(get, village("Tildas"))[0]["text"] == "Getting smaller."
+
+
+@pytest.mark.parametrize("level", ["advisory", "watch"])
+def test_a_raised_lake_below_its_past_maximum_is_not_called_high(get, village, level):
+    Lake.objects.filter(code="L-003").update(level=level)
+    measure(Lake.objects.get(code="L-003"), at(12, 20), 1)
+
+    assert lakes(get, village("Tildas"))[0]["text"].startswith("It has changed")

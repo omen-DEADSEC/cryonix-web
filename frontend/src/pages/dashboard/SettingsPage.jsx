@@ -6,6 +6,7 @@ import Alert from '../../components/Alert'
 import Button from '../../components/Button'
 import PageHeader from '../../components/dashboard/PageHeader'
 import Switch from '../../components/dashboard/Switch'
+import UnsavedChanges from '../../components/dashboard/UnsavedChanges'
 import { PencilIcon } from '../../components/icons'
 import TextField from '../../components/TextField'
 import ThemeToggle from '../../components/ThemeToggle'
@@ -124,9 +125,12 @@ export default function SettingsPage() {
         title="Settings"
         subtitle="Thresholds, message templates, valleys and appearance"
         actions={
-          <Button type="submit" busy={busy} disabled={!changed}>
-            {busy ? 'Saving…' : 'Save changes'}
-          </Button>
+          <>
+            <UnsavedChanges when={changed} />
+            <Button type="submit" busy={busy} disabled={!changed}>
+              {busy ? 'Saving…' : 'Save changes'}
+            </Button>
+          </>
         }
       />
       <div className="page-messages">

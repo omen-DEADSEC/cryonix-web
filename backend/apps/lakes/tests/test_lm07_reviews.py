@@ -176,3 +176,15 @@ def test_confirming_a_danger_never_lowers_the_level(officer, tildas):
     Lake.objects.filter(pk=tildas.pk).update(level="warning")
 
     assert decide(flag.pk, officer, True, "Seen on both images.").level == "warning"
+
+
+def test_no_news_of_a_level_that_did_not_change(officer, staff_user, badswat):
+    """A confirmed loss of water at Watch: the news is the loss, not the level."""
+    measure(badswat, at(12, 20), 2)
+    (flag,) = flag_lakes()
+
+    decide(flag.pk, officer, True, "Flood seen in the valley.")
+
+    notice = staff_user.notifications.get()
+    assert notice.title == "L-001 Badswat upper lake: Sudden loss of water"
+    assert "The level stays at Watch" in notice.body
