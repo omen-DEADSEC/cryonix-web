@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 
 import { AuthContext } from '../src/auth/context'
 import { NotificationsContext, ValleyContext } from '../src/dashboard/context'
@@ -19,16 +19,17 @@ export function renderPage(page, { path = '/', permissions = [], waiting = {} } 
     reloadValleys: vi.fn(),
   }
   const notices = { items: [], unread: 0, waiting, loaded: true, refresh: vi.fn() }
+  const router = createMemoryRouter([{ path: '*', element: page }], { initialEntries: [path] })
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <ThemeProvider>
-        <AuthContext.Provider value={{ user, checking: false, updateUser: vi.fn() }}>
-          <ValleyContext.Provider value={valley}>
-            <NotificationsContext.Provider value={notices}>{page}</NotificationsContext.Provider>
-          </ValleyContext.Provider>
-        </AuthContext.Provider>
-      </ThemeProvider>
-    </MemoryRouter>,
+    <ThemeProvider>
+      <AuthContext.Provider value={{ user, checking: false, updateUser: vi.fn() }}>
+        <ValleyContext.Provider value={valley}>
+          <NotificationsContext.Provider value={notices}>
+            <RouterProvider router={router} />
+          </NotificationsContext.Provider>
+        </ValleyContext.Provider>
+      </AuthContext.Provider>
+    </ThemeProvider>,
   )
   return { valley, notices }
 }

@@ -102,7 +102,7 @@ describe('Lake page', () => {
       code: 'L-004',
       name: 'Golen Gol upper lake',
       valley: 'Chitral',
-      dam_type: 'Moraine-dammed',
+      dam_type: 'Not known yet',
       first_village: 'Golen',
       village_distance_km: 5.6,
       level: 'warning',
@@ -138,6 +138,7 @@ describe('Lake page', () => {
 
     expect(await screen.findByText(/No water was seen in this image/)).toBeTruthy()
     expect(valley.chooseValley).toHaveBeenCalledWith(2)
+    expect(screen.getByText(/^Dam type not known yet · /)).toBeTruthy()
   })
 })
 

@@ -8,9 +8,11 @@ Rules (decided by Abdullah, 25 Dec 2026):
   of the Settings page, or when its glacier, slope or dam moves or has changed. Suggested
   level: Advisory. Watch is never suggested; it follows from the weather (weather.py).
 - A lake at Advisory or Watch is flagged when the reason for it has gone: its area is below
-  the past maximum again, or nothing moves around it any more. Suggested level: Baseline.
+  the past maximum again, or nothing moves around it any more. Suggested level: Baseline. A
+  lake that is as large as its past maximum is never suggested for Baseline.
 - A lake at any level is flagged when it lost much of its water within 30 days
-  (LAKE_SUDDEN_DROP_PERCENT): it may have burst, or the image is wrong. This comes first.
+  (LAKE_SUDDEN_DROP_PERCENT): it may have burst, or the image is wrong. This comes first, and
+  it waits until the water is back or an officer decides, however long that takes.
 - A lake has one open flag at most, and it names every reason. A newer result updates it, or
   withdraws it when the reason is no longer seen.
 - What an officer decided is not asked again for the same finding. Each reason is compared with
@@ -118,10 +120,16 @@ def _join(findings):
 # ---------- a lake at any level ----------
 
 
-def _drop_flag(lake, results):
-    """The lake lost much of its water. Results before the last decision about it are done."""
+def _drop_flag(lake, results, opened):
+    """The lake lost much of its water. Results before the last decision about it are done.
+
+    An open flag keeps comparing with the lake as it was before the loss, so it stays until the
+    water is back or an officer decides. The result before the newest one always counts: after
+    a month of cloud it is older than the window."""
     newest = results[0]
-    start = _day(newest) - DROP_WINDOW
+    start = min(_day(newest) - DROP_WINDOW, _day(results[:2][-1]))
+    if opened and opened.reason == Reason.DROP:
+        start = min(start, opened.compared_from)
     last = _last_decision(lake, Reason.DROP)
     if last:
         start = max(start, _day_of(last, Reason.DROP))
@@ -178,9 +186,10 @@ def _surroundings_flag(lake):
 
 
 def _still_there(reasons, lake, newest, notes, decided_at):
-    """Whether one of the reasons that raised the lake is still seen."""
+    """Whether the lake must stay raised: one of its reasons is still seen, or it is as large
+    as its past maximum, whatever the first reason was."""
     return (
-        (Reason.AREA in reasons and newest.area_ha >= lake.past_max_ha)
+        newest.area_ha >= lake.past_max_ha
         or (Reason.SURROUNDINGS in reasons and bool(notes))
         or (Reason.DROP in reasons and newest.image.acquired_at < decided_at + ASK_AGAIN_AFTER)
     )
@@ -212,12 +221,12 @@ def _cleared_flag(lake, results):
     return replace(finding, text=text, reasons={**finding.reasons, **seen})
 
 
-def find(lake, limit):
-    """What an officer should look at now, or None."""
+def find(lake, limit, opened=None):
+    """What an officer should look at now, or None. `opened`: the flag that waits already."""
     results = _results(lake)
     if not results:
         return None
-    drop = _drop_flag(lake, results)
+    drop = _drop_flag(lake, results, opened)
     if lake.level == Level.BASELINE:
         return _join([drop, _area_flag(lake, results, limit), _surroundings_flag(lake)])
     if drop or lake.level == Level.WARNING:
@@ -238,8 +247,8 @@ def _tell(lake, flag):
 @transaction.atomic
 def check_lake(lake, limit, now):
     """Open, update or withdraw the flag of one lake. Returns a newly opened flag or None."""
-    finding = find(lake, limit)
     opened = LakeFlag.objects.select_for_update().filter(lake=lake, status=Status.OPEN).first()
+    finding = find(lake, limit, opened)
     if opened and (finding is None or finding.reason != opened.reason):
         _withdraw(opened, now)
         opened = None

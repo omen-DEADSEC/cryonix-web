@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.audit.models import AuditEntry
 from apps.audit.services import record
-from apps.notifications.services import lake_level_changed
+from apps.notifications.services import lake_flag_confirmed, lake_level_changed
 from apps.system_settings.services import load_settings
 
 from .agreement import needs_review
@@ -152,7 +152,7 @@ def decide(flag_id, user, confirm, note):
     flag.note = note
     flag.save()
 
-    before = lake.get_level_display()
+    before, before_name = lake.level, lake.get_level_display()
     if confirm:
         lake.level = _confirmed_level(lake, flag)
         lake.save(update_fields=["level"])
@@ -160,11 +160,14 @@ def decide(flag_id, user, confirm, note):
         user,
         AuditEntry.Category.LEVELS,
         "Confirmed flagged lake" if confirm else "Rejected flagged lake",
-        f"{lake.code} · {lake.name}: {before} → {lake.get_level_display()}",
+        f"{lake.code} · {lake.name}: {before_name} → {lake.get_level_display()}",
         {"flag": flag.pk, "reason": flag.reason_names, "text": flag.text, "note": note},
     )
     if confirm:
-        lake_level_changed(lake, f"{flag.reason_names}. Confirmed by an officer.")
+        if lake.level == before:
+            lake_flag_confirmed(lake, flag.reason_names)
+        else:
+            lake_level_changed(lake, f"{flag.reason_names}. Confirmed by an officer.")
         apply_weather(lake)
         lake.refresh_from_db(fields=["level"])
     return lake
