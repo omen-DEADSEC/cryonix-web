@@ -2,16 +2,18 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 
-import { getAlerts, getLake, getReviews, sendReview } from '../src/api/dashboard'
+import { getAlerts, getLake, getLakes, getReviews, sendReview } from '../src/api/dashboard'
 import Sidebar from '../src/components/dashboard/Sidebar'
 import { navigationFor } from '../src/dashboard/navigation'
 import AlertsPage from '../src/pages/dashboard/AlertsPage'
 import LakePage from '../src/pages/dashboard/LakePage'
+import LakesPage from '../src/pages/dashboard/LakesPage'
 import ReviewQueuePage from '../src/pages/dashboard/ReviewQueuePage'
 import { renderPage } from './helpers'
 
 vi.mock('../src/api/dashboard')
 vi.mock('../src/components/dashboard/OutlineMap', () => ({ default: () => <p>Map</p> }))
+vi.mock('../src/components/dashboard/ValleyMap', () => ({ default: () => <p>Map</p> }))
 
 const IMAGE = {
   scene_id: 'S2_1',
@@ -94,8 +96,70 @@ describe('Alerts', () => {
   })
 })
 
+// A lake that the trained model mapped once, in 2020
+const MODEL_LAKE = {
+  code: 'L-006',
+  name: 'Unnamed lake',
+  valley: 'Ghizer',
+  dam_type: 'Not known yet',
+  first_village: '',
+  village_distance_km: null,
+  level: 'baseline',
+  area_ha: 44.5,
+  past_max_ha: 44.5,
+  area_change_percent: 0,
+  growth_30_days_percent: null,
+  hazard_score: 50,
+  hazard_rank: 2,
+  lakes_in_valley: 138,
+  hazard_factors: [],
+  last_pass_at: '2020-09-22T07:00:00Z',
+  sensor_name: 'Sentinel-2',
+  is_under_cloud: false,
+  is_sample: false,
+  needs_review: false,
+  open_flag: null,
+  weather: null,
+  notes: [],
+  reviews: [],
+  images: [{ ...IMAGE, acquired_at: '2020-09-22T07:00:00Z', cloud_percent: null }],
+  history: [{ acquired_at: '2020-09-22T07:00:00Z', area_ha: 44.5, sensor_name: 'Sentinel-2' }],
+}
+
+// LM-04 (FC-28)
+describe('Lakes', () => {
+  it('tells real lakes from sample lakes and shows the year of an old image', async () => {
+    getLakes.mockResolvedValue({
+      results: [MODEL_LAKE, { ...MODEL_LAKE, code: 'L-001', name: 'Badswat', is_sample: true }],
+    })
+    renderPage(<LakesPage />)
+
+    const row = async (name) => (await screen.findByRole('link', { name })).closest('tr')
+    expect(within(await row(/L-001/)).getByText('Sample data')).toBeTruthy()
+    const real = within(await row(/L-006/))
+    expect(real.queryByText('Sample data')).toBeNull()
+    expect(real.getByText(/2020/)).toBeTruthy()
+    expect(real.getByText('Not known yet', { selector: 'td:nth-child(5)' })).toBeTruthy()
+  })
+})
+
 // LM-05 (FC-29)
 describe('Lake page', () => {
+  it('says that a model lake was seen once and in which year', async () => {
+    getLake.mockResolvedValue(MODEL_LAKE)
+    renderPage(
+      <Routes>
+        <Route path="/lakes/:code" element={<LakePage />} />
+      </Routes>,
+      { path: '/lakes/L-006' },
+    )
+
+    expect((await screen.findByText('Model result')).closest('p').textContent).toMatch(
+      /images of .*2020.* only image so far/,
+    )
+    expect(screen.queryByText('Sample data')).toBeNull()
+  })
+
   it('moves the top bar to the valley of the lake', async () => {
     const dry = { ...IMAGE, scene_id: 'S2_2', area_ha: 0, outline: { coordinates: [] } }
     getLake.mockResolvedValue({

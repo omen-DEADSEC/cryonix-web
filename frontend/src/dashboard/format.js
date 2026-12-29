@@ -22,12 +22,17 @@ export function whenText(isoDate) {
   if (minutes < 60) return `${minutes} min ago`
   const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   if (date.toDateString() === new Date().toDateString()) return `Today, ${time}`
-  return `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`
+  // A picture of another year must not look like one of this year
+  if (date.getFullYear() !== new Date().getFullYear()) return dayText(isoDate)
+  return `${dayText(isoDate)}, ${time}`
 }
 
-/** "21 Dec" */
-export const dayText = (isoDate) =>
-  new Date(isoDate).toLocaleDateString([], { day: 'numeric', month: 'short' })
+/** "21 Dec", or "21 Dec 2020" when it is not this year */
+export function dayText(isoDate) {
+  const date = new Date(isoDate)
+  const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
+  return date.toLocaleDateString([], { day: 'numeric', month: 'short', year })
+}
 
 /** Roles an administrator gives to dashboard accounts (backend Role, without community). */
 export const STAFF_ROLE_OPTIONS = [

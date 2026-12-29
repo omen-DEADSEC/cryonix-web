@@ -11,7 +11,7 @@ import LevelBadge from '../../components/dashboard/LevelBadge'
 import PageHeader from '../../components/dashboard/PageHeader'
 import { PastReviews, WaitsForReview } from '../../components/dashboard/LakeReviews'
 import WeatherWatch from '../../components/dashboard/WeatherWatch'
-import { areaKm2, formatNumber, signedPercent, whenText } from '../../dashboard/format'
+import { areaKm2, dayText, formatNumber, signedPercent, whenText } from '../../dashboard/format'
 import { useItem, useValleyOf } from '../../dashboard/hooks'
 
 // The value of a new lake (backend/apps/lakes/models.py)
@@ -142,6 +142,13 @@ function LakeDetails({ code }) {
           <p className="sample-note">
             <Badge tone="blue">Sample data</Badge> An invented lake for testing; the values are not
             observations.
+          </p>
+        )}
+        {!lake.is_sample && lake.history.length === 1 && (
+          <p className="sample-note">
+            <Badge tone="green">Model result</Badge> Mapped by the Cryonix model from satellite
+            images of {dayText(lake.last_pass_at)}. It is the only image so far, so growth is not
+            known and the lake may look different today.
           </p>
         )}
         <div className="overview-grid">
