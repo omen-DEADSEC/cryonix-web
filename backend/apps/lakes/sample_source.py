@@ -47,7 +47,7 @@ def _clouds_over(lakes):
 
 def _covered_lakes(valley, percent):
     """The lakes under cloud: none, every second one, or all, by cloud cover."""
-    lakes = list(Lake.objects.filter(valley=valley).order_by("code"))
+    lakes = list(Lake.objects.filter(valley=valley, is_sample=True).order_by("code"))
     if percent >= 85:
         return lakes
     return lakes[::2] if percent >= 50 else []
@@ -106,7 +106,7 @@ def _pond_beside(point):
 def outlines(image):
     number = _pass_number(image.sensor, image.acquired_at, image.valley.name)
     share = SIZE_PATTERN[number % len(SIZE_PATTERN)]
-    lakes = list(Lake.objects.filter(valley=image.valley).order_by("code"))
+    lakes = list(Lake.objects.filter(valley=image.valley, is_sample=True).order_by("code"))
     found = []
     for lake in lakes:
         known = lake.measurements.filter(image__acquired_at__lt=HISTORY_END).first()

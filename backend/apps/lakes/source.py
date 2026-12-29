@@ -22,6 +22,10 @@ from importlib import import_module
 from django.conf import settings
 from django.contrib.gis.geos import MultiPolygon, Polygon
 
+# Scene IDs of the lakes that the trained model mapped in 2020 (model_lakes.py). These images
+# show only parts of a valley, so nothing may be concluded from a lake that is missing in them.
+MODEL_SCENES = "M1_2020_"
+
 
 class SourceError(Exception):
     """The image source or the model could not answer; try again later."""

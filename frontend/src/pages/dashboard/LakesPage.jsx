@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 
 import { getLakes } from '../../api/dashboard'
 import Button from '../../components/Button'
+import Badge from '../../components/dashboard/Badge'
 import DataTable from '../../components/dashboard/DataTable'
 import EmptyState from '../../components/dashboard/EmptyState'
 import LevelBadge from '../../components/dashboard/LevelBadge'
@@ -32,7 +33,7 @@ const SIZES = [
 // Above its past maximum that is the news; otherwise the last 30 days (Figma W04)
 function changeText(lake) {
   if (lake.area_change_percent > 0) return `${signedPercent(lake.area_change_percent)} vs maximum`
-  if (lake.growth_30_days_percent === null) return 'New this season'
+  if (lake.growth_30_days_percent === null) return 'Not known yet'
   if (lake.growth_30_days_percent === 0) return 'No change'
   return `${signedPercent(lake.growth_30_days_percent)} in 30 days`
 }
@@ -53,6 +54,11 @@ const COLUMNS = [
         {lake.needs_review && (
           <span className="table__label">
             <NeedsReviewBadge />
+          </span>
+        )}
+        {lake.is_sample && (
+          <span className="table__label">
+            <Badge tone="blue">Sample data</Badge>
           </span>
         )}
       </>
