@@ -90,6 +90,9 @@ def test_a_lake_without_a_result_comes_last(ghizer, badswat):
 
 def test_the_daily_job_ranks_the_lakes(fake_source):
     Lake.objects.update(hazard_score=0, hazard_rank=9)
+    fake_source.found = [  # every lake as it was seen last
+        part for lake in Lake.objects.all() for part in lake.measurements.first().outline
+    ]
 
     fetch_images(at(12, 22))
 
@@ -109,3 +112,11 @@ def test_the_factors_are_shown_with_the_score(client_for, officer):
     ]
     assert lake["hazard_factors"][4]["value"] == "1,180"
     assert sum(factor["points"] for factor in lake["hazard_factors"]) == lake["hazard_score"]
+
+
+def test_a_lake_that_lost_all_its_water_keeps_its_other_points(ghizer, badswat):
+    measure(badswat, at(12, 20), 0)
+
+    rank_valley(ghizer)
+
+    assert scores()["L-001"] == 60  # dam, slope and people

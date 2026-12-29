@@ -38,7 +38,7 @@ def test_the_production_cronjob_starts_the_command():
         pytest.skip("Only the backend folder is here (inside its container)")
     manifest = (repository / CRONJOB).read_text()
 
-    assert '"fetch_satellite_images", "--if-due"' in manifest
+    assert '"manage.py", "hourly_job"' in manifest
     assert re.search(r'schedule: "\d+ \* \* \* \*"', manifest)  # every hour, see is_due
 
 

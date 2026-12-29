@@ -167,3 +167,12 @@ def test_the_admin_site_cannot_change_a_level():
     assert not site._registry[LakeFlag].has_change_permission(None)
     assert not site._registry[LakeFlag].has_add_permission(None)
     assert not site._registry[LakeFlag].has_delete_permission(None)
+
+
+def test_confirming_a_danger_never_lowers_the_level(officer, tildas):
+    """The lake went to Warning while its flag waited."""
+    measure(tildas, at(12, 20), 4.9)
+    (flag,) = flag_lakes()
+    Lake.objects.filter(pk=tildas.pk).update(level="warning")
+
+    assert decide(flag.pk, officer, True, "Seen on both images.").level == "warning"

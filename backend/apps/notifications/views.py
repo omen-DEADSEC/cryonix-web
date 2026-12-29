@@ -3,15 +3,33 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import AccountRequest
 from apps.accounts.permissions import IsDashboardUser
+from apps.accounts.roles import Action, allowed_actions
+from apps.lakes.reviews import count_waiting
+from apps.organisations.services import active_valleys
 
 from .serializers import NotificationSerializer
 
 LATEST = 30
 
 
+def _waiting(user):
+    """Work that waits, for the numbers in the menu: {menu item: how many}. Only what this
+    role may do."""
+    counts, actions = {}, allowed_actions(user.role)
+    if Action.REVIEW_LAKES in actions:
+        counts["review"] = count_waiting(active_valleys(user))
+    if Action.MANAGE_USERS in actions:
+        counts["users"] = AccountRequest.objects.filter(
+            status=AccountRequest.Status.WAITING
+        ).count()
+    return counts
+
+
 class NotificationListView(APIView):
-    """The signed-in user's latest notifications and how many are unread (the bell)."""
+    """The signed-in user's latest notifications, how many are unread (the bell), and how much
+    work waits (the menu)."""
 
     permission_classes = [IsDashboardUser]
 
@@ -20,6 +38,7 @@ class NotificationListView(APIView):
         return Response(
             {
                 "unread": notices.filter(read_at__isnull=True).count(),
+                "waiting": _waiting(request.user),
                 "results": NotificationSerializer(notices[:LATEST], many=True).data,
             }
         )

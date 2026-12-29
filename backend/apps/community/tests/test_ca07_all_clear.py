@@ -5,8 +5,11 @@ Acceptance criteria:
 - It is kept in the alert history.
 """
 
+from datetime import datetime, timedelta
+
 import pytest
 from django.core.management import call_command
+from django.utils import timezone
 
 from apps.community import push
 from apps.community.models import PushDevice
@@ -25,11 +28,11 @@ class FakeSender(Sender):
         return Result.SENT
 
 
-def close(monkeypatch, code):
+def close(monkeypatch, code, ago=timedelta(0)):
     """The officer closes an alert."""
     closed = {
         "status": "closed",
-        "closed_at": sample_data.ALERTS[0]["sent_at"],
+        "closed_at": timezone.now() - ago,
         "all_clear_message": "It is safe again.",
     }
     rows = [{**row, **closed} if row["code"] == code else row for row in sample_data.ALERTS]
@@ -47,11 +50,20 @@ def test_the_all_clear_replaces_the_alert(get, badswat, monkeypatch):
     assert status["what_to_do"] == "Return only when local officials say so."
 
 
-def test_the_time_is_that_of_the_all_clear(get, village):
-    status = get(village("Tildas"), "status").json()
+def test_the_time_is_that_of_the_all_clear(get, badswat, monkeypatch):
+    close(monkeypatch, "A-0012", ago=timedelta(hours=5))
 
-    assert status["level"] == "all_clear"
-    assert status["sent_at"].startswith("2026-10-19T08:05")
+    sent_at = datetime.fromisoformat(get(badswat, "status").json()["sent_at"])
+
+    assert timezone.now() - sent_at == pytest.approx(timedelta(hours=5), abs=timedelta(minutes=1))
+
+
+@pytest.mark.parametrize(("hours", "level"), [(71, "all_clear"), (73, "none")])
+def test_the_all_clear_ends_after_three_days(get, badswat, monkeypatch, hours, level):
+    close(monkeypatch, "A-0012", ago=timedelta(hours=hours))
+
+    assert get(badswat, "status").json()["level"] == level
+    assert get(badswat, "alerts").json()["results"][0]["level"] == "all_clear"  # still there
 
 
 def test_an_alert_that_is_still_active_is_never_hidden(get, village):

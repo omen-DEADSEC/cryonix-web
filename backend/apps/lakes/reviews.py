@@ -1,10 +1,11 @@
 """The review queue and the officer's decision (LM-07).
 
-Confirm sets the suggested level (Advisory, or Baseline when the danger has gone). Reject
-keeps the level. Both need a note, and both are saved with user and time on the flag and in
+Confirm sets the suggested level (Advisory, or Baseline when the danger has gone); a confirmed
+danger never lowers a lake that is already higher. Reject keeps the level. Both need a note, and both are saved with user and time on the flag and in
 the audit log.
 """
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -26,6 +27,9 @@ class ReviewError(Exception):
 
 
 def _shows_reason(flag, result, limit):
+    if flag.reason == LakeFlag.Reason.DROP:
+        lost = percent_change(result.area_ha, flag.area_from_ha)
+        return lost <= -settings.LAKE_SUDDEN_DROP_PERCENT
     change = percent_change(result.area_ha, flag.lake.past_max_ha)
     return change >= limit if flag.reason == LakeFlag.Reason.AREA else change < 0
 
@@ -50,13 +54,14 @@ def _flag_row(flag, limit):
         "valley": lake.valley.name,
         "level": lake.level,
         "reason": flag.reason,
-        "reason_name": flag.get_reason_display(),
+        "reason_name": flag.reason_names,
         "text": flag.text,
         "compared_from": flag.compared_from,
         "compared_to": flag.compared_to,
         "area_from_ha": flag.area_from_ha,
         "area_to_ha": flag.area_to_ha,
         "suggested_level": flag.suggested_level,
+        "confirmed_level": _confirmed_level(lake, flag),
         "opened_at": flag.opened_at,
         "agreement_percent": newest.agreement_percent,
         "needs_review": needs_review(newest.agreement_percent),
@@ -77,6 +82,16 @@ def review_queue(valleys):
     return [_flag_row(flag, limit) for flag in flags]
 
 
+def waiting_for_review(valley_name):
+    """{lake code: why} for the open flags of a valley, for the Overview (DR-01)."""
+    flags = LakeFlag.objects.filter(status=LakeFlag.Status.OPEN, lake__valley__name=valley_name)
+    return {flag.lake.code: flag.reason_names for flag in flags.select_related("lake")}
+
+
+def count_waiting(valleys):
+    return LakeFlag.objects.filter(status=LakeFlag.Status.OPEN, lake__valley__in=valleys).count()
+
+
 def open_flag(lake):
     """The flag that waits for a decision, for the lake page, or None."""
     flag = lake.flags.filter(status=LakeFlag.Status.OPEN).first()
@@ -84,7 +99,7 @@ def open_flag(lake):
         return None
     return {
         "id": flag.pk,
-        "reason_name": flag.get_reason_display(),
+        "reason_name": flag.reason_names,
         "text": flag.text,
         "suggested_level": flag.suggested_level,
     }
@@ -98,7 +113,7 @@ def past_reviews(lake):
             "id": flag.pk,
             "status": flag.status,
             "status_name": flag.get_status_display(),
-            "reason_name": flag.get_reason_display(),
+            "reason_name": flag.reason_names,
             "suggested_level": flag.suggested_level,
             "decided_at": flag.decided_at,
             "decided_by": flag.decided_by_name,
@@ -106,6 +121,14 @@ def past_reviews(lake):
         }
         for flag in lake.flags.filter(status__in=decided).order_by("-decided_at")
     ]
+
+
+def _confirmed_level(lake, flag):
+    """The suggested level. Confirming a danger never lowers a lake that is already higher;
+    only a flag that says the danger has gone does."""
+    if flag.reason == LakeFlag.Reason.CLEARED:
+        return flag.suggested_level
+    return max(lake.level, flag.suggested_level, key=Lake.Level.values.index)
 
 
 @transaction.atomic
@@ -131,17 +154,17 @@ def decide(flag_id, user, confirm, note):
 
     before = lake.get_level_display()
     if confirm:
-        lake.level = flag.suggested_level
+        lake.level = _confirmed_level(lake, flag)
         lake.save(update_fields=["level"])
     record(
         user,
         AuditEntry.Category.LEVELS,
         "Confirmed flagged lake" if confirm else "Rejected flagged lake",
         f"{lake.code} · {lake.name}: {before} → {lake.get_level_display()}",
-        {"flag": flag.pk, "reason": flag.reason, "text": flag.text, "note": note},
+        {"flag": flag.pk, "reason": flag.reason_names, "text": flag.text, "note": note},
     )
     if confirm:
-        lake_level_changed(lake, f"{flag.get_reason_display()}. Confirmed by an officer.")
+        lake_level_changed(lake, f"{flag.reason_names}. Confirmed by an officer.")
         apply_weather(lake)
         lake.refresh_from_db(fields=["level"])
     return lake

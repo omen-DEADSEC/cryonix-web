@@ -2,11 +2,13 @@ import { NavLink, Link } from 'react-router-dom'
 
 import { useAuth } from '../../auth/useAuth'
 import { initialsOf } from '../../dashboard/format'
+import { useNotifications } from '../../dashboard/hooks'
 import { navigationFor } from '../../dashboard/navigation'
 import Logo from '../Logo'
 
 export default function Sidebar() {
   const { user } = useAuth()
+  const { waiting } = useNotifications()
   const sections = navigationFor(user)
 
   return (
@@ -24,6 +26,12 @@ export default function Sidebar() {
                   <NavLink to={path} end className="sidebar__link">
                     <Icon width={20} height={20} />
                     {label}
+                    {waiting[key] > 0 && (
+                      <span className="sidebar__count">
+                        {waiting[key]}
+                        <span className="visually-hidden"> waiting</span>
+                      </span>
+                    )}
                   </NavLink>
                 </li>
               ))}

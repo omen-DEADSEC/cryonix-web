@@ -6,7 +6,7 @@
 import json
 from collections import Counter
 from dataclasses import asdict
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.db.models import F, Max, Prefetch, Window
@@ -27,7 +27,8 @@ LONGEST_RUN = timedelta(hours=1)  # Kubernetes stops a run after an hour
 
 
 def percent_change(new, old):
-    return round((new / old - 1) * 100, 1)
+    """None when there was no water before, because growth from nothing has no percentage."""
+    return round((new / old - 1) * 100, 1) if old else None
 
 
 def _measurements():
@@ -117,6 +118,35 @@ def lake_rows(**filters):
     totals = Counter(Lake.objects.values_list("valley_id", flat=True))
     newest_pass = _newest_optical_pass()
     return [_row(lake, totals[lake.valley_id], newest_pass) for lake in lakes]
+
+
+def last_results(valley_name, start, end):
+    """The last result of each lake between two days (both included), for the reports (DR-03)."""
+    first = timezone.make_aware(datetime.combine(start, time.min))
+    after = timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min))
+    results = (
+        _measurements()
+        .filter(
+            lake__valley__name=valley_name,
+            image__acquired_at__gte=first,
+            image__acquired_at__lt=after,
+        )
+        .order_by("lake_id", "-image__acquired_at")
+        .distinct("lake_id")
+        .select_related("lake", "image")
+    )
+    return [
+        {
+            "code": result.lake.code,
+            "name": result.lake.name,
+            "level": result.lake.level,
+            "area_ha": result.area_ha,
+            "area_change_percent": percent_change(result.area_ha, result.lake.past_max_ha),
+            "hazard_rank": result.lake.hazard_rank,
+            "last_pass": timezone.localdate(result.image.acquired_at),
+        }
+        for result in sorted(results, key=lambda result: result.lake.hazard_rank)
+    ]
 
 
 def image_with_outline(result):

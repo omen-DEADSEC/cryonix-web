@@ -1,5 +1,6 @@
 import pytest
 
+from apps.community import evacuation
 from apps.places.models import Village
 
 TOKEN = "phone-one:" + "a" * 100
@@ -19,8 +20,19 @@ def badswat(village):
 
 @pytest.fixture
 def gupis(village):
-    """Has no alert and no evacuation plan in the sample data."""
+    """Has no alert in the sample data."""
     return village("Gupis")
+
+
+@pytest.fixture
+def no_plan(monkeypatch):
+    """Takes the approved plan of a village away: no_plan("Gupis")."""
+
+    def _no_plan(name):
+        routes = {**evacuation.ROUTES, name: {**evacuation.ROUTES[name], "approved_on": None}}
+        monkeypatch.setattr(evacuation, "ROUTES", routes)
+
+    return _no_plan
 
 
 @pytest.fixture

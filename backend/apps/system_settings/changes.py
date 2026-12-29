@@ -4,6 +4,7 @@ from django.db import transaction
 
 from apps.audit.models import AuditEntry
 from apps.audit.services import record
+from apps.lakes.weather import end_watch
 from apps.places.models import Valley
 
 THRESHOLD = "Changed threshold"
@@ -86,6 +87,8 @@ def _save_active_valleys(active_ids, user):
             continue
         valley.is_pilot = active
         valley.save(update_fields=["is_pilot"])
+        if not active:
+            end_watch(valley)
         action = "Turned valley on" if active else "Turned valley off"
         entries.append(
             record(

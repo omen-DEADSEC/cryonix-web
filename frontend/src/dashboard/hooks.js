@@ -10,6 +10,16 @@ export function useValley() {
   return context
 }
 
+/** The page of one lake or node: the valley in the top bar follows the item that is opened. */
+export function useValleyOf(item) {
+  const { active, chooseValley } = useValley()
+  const id = active.find((valley) => valley.name === item?.valley)?.id
+
+  useEffect(() => {
+    if (id) chooseValley(id)
+  }, [id, chooseValley])
+}
+
 export function useNotifications() {
   const context = useContext(NotificationsContext)
   if (!context) throw new Error('useNotifications must be used inside <DashboardProviders>')

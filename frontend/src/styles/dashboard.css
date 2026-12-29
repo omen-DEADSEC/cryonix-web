@@ -110,6 +110,19 @@
   background: color-mix(in srgb, var(--color-sidebar-active) 50%, transparent);
 }
 
+.sidebar__count {
+  min-width: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+
 .sidebar__link.active {
   font-weight: 600;
   color: var(--color-sidebar-text);
@@ -1684,4 +1697,75 @@ a.button:hover {
 .weather__state {
   display: flex;
   gap: var(--space-2);
+}
+
+/* A lake that waits for review, in "Needs attention" (DR-01) */
+.row-list__review {
+  margin-left: auto;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* The newest image shows no water where the lake was (LM-02) */
+.outline-map--dry {
+  display: grid;
+  place-items: center;
+  color: var(--color-text-secondary);
+}
+
+.page-loading {
+  padding: var(--space-6);
+  text-align: center;
+}
+
+/* On a phone a row becomes a card, so that its buttons are on the screen (LM-07) */
+@media (max-width: 860px) {
+  .table-card--cards thead {
+    display: none;
+  }
+
+  .table-card--cards .table,
+  .table-card--cards tbody,
+  .table-card--cards tr {
+    display: block;
+    min-width: 0;
+  }
+
+  .table-card--cards tr {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border-default);
+  }
+
+  .table-card--cards tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table-card--cards td {
+    position: relative;
+    display: block;
+    padding: var(--space-1) 0 var(--space-1) 142px;
+    border: 0;
+  }
+
+  .table-card--cards td::before {
+    position: absolute;
+    left: 0;
+    width: 130px;
+    content: attr(data-label);
+    color: var(--color-text-secondary);
+    font-weight: 400;
+  }
+
+  /* The buttons use the whole width and need no label */
+  .table-card--cards td:last-child {
+    padding: var(--space-3) 0 var(--space-1);
+  }
+
+  .table-card--cards td:last-child::before {
+    content: none;
+  }
+
+  .table-card--cards .review-buttons > * {
+    flex: 1;
+  }
 }

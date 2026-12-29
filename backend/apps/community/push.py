@@ -1,7 +1,7 @@
-"""Push alerts to the phones of a village (CA-03).
+"""Push alerts (CA-03) and the All clear (CA-07) to the phones of a village.
 
-`send_alert` is the one function to call when an officer sends an alert (Alert epic, AL-01 to
-AL-09); until then only the command `send_test_push` calls it.
+`send_alert` and `send_all_clear` are the functions to call when an officer sends or closes an
+alert (Alert epic, AL-01 to AL-09); until then only the command `send_test_push` calls them.
 
 Sending is switched off until FIREBASE_CREDENTIALS is set: messages are built and counted, but
 nothing leaves the server. The switch "Mobile app" on the Settings page also stops it.
@@ -17,7 +17,7 @@ from django.conf import settings
 from apps.places.models import Village
 from apps.system_settings.services import load_settings
 
-from .alerts import LEVEL_NAMES
+from .alerts import ALL_CLEAR, LEVEL_NAMES, WHAT_TO_DO
 from .evacuation import village_route
 from .models import PushDevice
 
@@ -100,3 +100,23 @@ def send_to_villages(alert, make_data):
 
 def send_alert(alert, is_test=False):
     return send_to_villages(alert, lambda village: alert_data(alert, village, is_test))
+
+
+def all_clear_data(alert, village, is_test=False):
+    """The All clear replaces the alert on the phone. It wakes nobody with a full-screen alert."""
+    return {
+        "type": ALL_CLEAR,
+        "alert": alert["code"],
+        "level": ALL_CLEAR,
+        "level_name": LEVEL_NAMES[ALL_CLEAR],
+        "message": alert["all_clear_message"],
+        "sent_at": alert["closed_at"].isoformat(),
+        "village_id": str(village.pk),
+        "village": village.name,
+        "advice": WHAT_TO_DO[ALL_CLEAR],
+        "is_test": "true" if is_test else "false",
+    }
+
+
+def send_all_clear(alert, is_test=False):
+    return send_to_villages(alert, lambda village: all_clear_data(alert, village, is_test))

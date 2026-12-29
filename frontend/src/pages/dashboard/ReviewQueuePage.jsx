@@ -13,6 +13,7 @@ import PageHeader from '../../components/dashboard/PageHeader'
 import ReviewDialog from '../../components/dashboard/ReviewDialog'
 import { ShieldIcon } from '../../components/icons'
 import { dayText, LEVEL_LABELS } from '../../dashboard/format'
+import { useNotifications } from '../../dashboard/hooks'
 
 function columnsFor(open) {
   return [
@@ -63,7 +64,7 @@ function columnsFor(open) {
     {
       key: 'suggested_level',
       label: 'Suggested level',
-      render: (flag) => <LevelBadge level={flag.suggested_level} />,
+      render: (flag) => <LevelBadge level={flag.confirmed_level} />,
     },
     {
       key: 'decision',
@@ -95,6 +96,7 @@ function resultText({ flag, decision }, answer) {
 
 // LM-06 and LM-07 (FC-30, FC-31), Figma W06: flagged lakes of every valley, and the decision.
 export default function ReviewQueuePage() {
+  const { refresh } = useNotifications()
   const [flags, setFlags] = useState(null)
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(null)
@@ -120,6 +122,7 @@ export default function ReviewQueuePage() {
   const close = () => {
     setReview(null)
     setVersion((current) => current + 1)
+    refresh() // the number beside the menu item
   }
   const done = (answer) => {
     setSuccess(resultText(review, answer))
@@ -137,15 +140,16 @@ export default function ReviewQueuePage() {
         <Alert kind="success">{success}</Alert>
       </div>
       <p className="info-banner info-banner--first">
-        <ShieldIcon />
-        Higher levels need two independent signals and an officer’s confirmation.
+        <ShieldIcon />A lake goes to Advisory, or back to Baseline, only when an officer confirms
+        it. Watch follows by itself when a confirmed lake grows further and dangerous weather is
+        forecast.
       </p>
       {!flags && !error && <p className="muted">Loading…</p>}
       {flags?.length === 0 && (
         <div className="card">
           <EmptyState
             title="Nothing to review"
-            text="A lake appears here when its area passes its past maximum or its surroundings change."
+            text="A lake appears here when it grows past its limit, its surroundings change or it suddenly loses water."
           />
         </div>
       )}
@@ -155,6 +159,7 @@ export default function ReviewQueuePage() {
           rows={flags}
           rowKey="id"
           caption="Lakes that wait for review"
+          cards
         />
       )}
       {review && (

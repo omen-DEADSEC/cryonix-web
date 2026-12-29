@@ -4,7 +4,7 @@ import { whenText } from '../../dashboard/format'
 import Badge from './Badge'
 import EmptyState from './EmptyState'
 
-const KIND_TONES = { lake: 'orange', node: 'red' }
+const KIND_TONES = { lake: 'orange', node: 'red', account: 'blue' }
 
 // Notifications as in Figma W26: title, time and detail, and a kind badge. Unread ones are marked.
 export default function NotificationList({ items, onOpen, compact = false }) {
@@ -12,7 +12,7 @@ export default function NotificationList({ items, onOpen, compact = false }) {
     return (
       <EmptyState
         title="No notifications yet"
-        text="You will see flagged lakes and silent network nodes here."
+        text="You will see flagged lakes, silent network nodes and other work that waits here."
       />
     )
   }

@@ -7,6 +7,8 @@ flag in the review queue. Rules (decided by Abdullah, 25 Dec 2026):
 - Heavy rain: from a limit that is not decided yet. Empty in Settings = rain is shown only.
 - Advisory goes to Watch by itself when the lake is 10% above its past maximum and dangerous
   weather is forecast. It goes back to Advisory when one of the two is gone.
+- After a sudden loss of water the level stays until an officer has decided, and for 30 days
+  when the officer confirms it.
 - Without a forecast the level stays. Warning is never touched here.
 The numbers are on the Settings page.
 
@@ -34,6 +36,7 @@ from .services import percent_change
 logger = logging.getLogger(__name__)
 Level = Lake.Level
 READ_AGAIN_AFTER = timedelta(hours=23, minutes=30)
+KEEP_AFTER_DROP = timedelta(days=30)  # the level stays after a sudden loss of water
 USABLE_FOR = timedelta(days=2)  # an older forecast says nothing about the coming days
 
 
@@ -199,20 +202,11 @@ def _level_for(lake, check, limits):
     return Level.WATCH if check.is_dangerous else Level.ADVISORY
 
 
-@transaction.atomic
-def apply_weather(lake, now=None):
-    """Move the lake between Advisory and Watch. Both need a confirmed flag already."""
-    lake = Lake.objects.select_for_update(of=("self",)).select_related("valley").get(pk=lake.pk)
-    if lake.level not in (Level.ADVISORY, Level.WATCH):
-        return
-    check = latest_check(lake, now)
-    level = _level_for(lake, check, load_settings())
-    if level == lake.level:
-        return
+def _move(lake, level, why):
+    """Change the level without an officer: audit entry and notification say why."""
     before = lake.get_level_display()
     lake.level = level
     lake.save(update_fields=["level"])
-    why = check.text if check else "The growth limit for Watch decides without the weather."
     record(
         None,
         AuditEntry.Category.LEVELS,
@@ -221,6 +215,39 @@ def apply_weather(lake, now=None):
         {"why": why},
     )
     lake_level_changed(lake, why)
+
+
+def _dropped(lake, now):
+    """The lake lost much of its water a short time ago: an officer has not looked at it yet,
+    or confirmed it. A smaller area does not mean less danger then."""
+    flag = lake.flags.exclude(status=LakeFlag.Status.WITHDRAWN).first()
+    if flag is None or flag.reason != LakeFlag.Reason.DROP:
+        return False
+    if flag.status == LakeFlag.Status.CONFIRMED:
+        return flag.decided_at > now - KEEP_AFTER_DROP
+    return flag.status == LakeFlag.Status.OPEN
+
+
+@transaction.atomic
+def apply_weather(lake, now=None):
+    """Move the lake between Advisory and Watch. Both need a confirmed flag already."""
+    lake = Lake.objects.select_for_update(of=("self",)).select_related("valley").get(pk=lake.pk)
+    if lake.level not in (Level.ADVISORY, Level.WATCH) or _dropped(lake, now or timezone.now()):
+        return
+    check = latest_check(lake, now)
+    level = _level_for(lake, check, load_settings())
+    if level != lake.level:
+        why = check.text if check else "The growth limit for Watch decides without the weather."
+        _move(lake, level, why)
+
+
+@transaction.atomic
+def end_watch(valley):
+    """A valley that is switched off gets no forecast any more, so its lakes cannot stay at
+    Watch. The daily job raises them again when the valley is back."""
+    lakes = Lake.objects.select_for_update(of=("self",)).select_related("valley")
+    for lake in lakes.filter(valley=valley, level=Level.WATCH):
+        _move(lake, Level.ADVISORY, "The valley was switched off in Settings.")
 
 
 # ---------- the card on the lake page ----------

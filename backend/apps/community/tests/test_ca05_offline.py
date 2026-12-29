@@ -37,7 +37,8 @@ def test_the_map_area_holds_the_village_and_its_safe_point(get, badswat):
         assert area["south"] < place["lat"] < area["north"]
 
 
-def test_a_village_without_a_plan_still_has_a_map(get, gupis):
+def test_a_village_without_a_plan_still_has_a_map(get, gupis, monkeypatch):
+    monkeypatch.setattr("apps.community.evacuation.ROUTES", {})
     bundle = get(gupis).json()
 
     assert bundle["evacuation"]["route"] is None
@@ -45,7 +46,8 @@ def test_a_village_without_a_plan_still_has_a_map(get, gupis):
     assert bundle["map_area"]["west"] == pytest.approx(73.423)
 
 
-def test_a_village_without_a_position(get, gupis):
+def test_a_village_without_a_position(get, gupis, no_plan):
+    no_plan("Gupis")
     Village.objects.filter(pk=gupis.pk).update(location=None)
 
     assert get(gupis).json()["map_area"] is None

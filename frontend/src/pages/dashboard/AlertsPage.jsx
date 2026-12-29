@@ -2,13 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getAlerts } from '../../api/dashboard'
-import { useAuth } from '../../auth/useAuth'
 import Badge from '../../components/dashboard/Badge'
 import DataTable from '../../components/dashboard/DataTable'
 import LevelBadge from '../../components/dashboard/LevelBadge'
 import ValleyPage from '../../components/dashboard/ValleyPage'
-import { ACTIONS } from '../../dashboard/navigation'
-import { whenText } from '../../dashboard/format'
+import { ShieldIcon } from '../../components/icons'
+import { LEVEL_LABELS, whenText } from '../../dashboard/format'
 import { useValleyData } from '../../dashboard/hooks'
 
 const FILTERS = [
@@ -31,7 +30,16 @@ const COLUMNS = [
   {
     key: 'level',
     label: 'Level',
-    render: (alert) => <LevelBadge level={alert.level} />,
+    render: (alert) => (
+      <>
+        <LevelBadge level={alert.level} />
+        {alert.is_above_its_lake && (
+          <span className="table__label">
+            <Badge tone="red">Check: lake is now at {LEVEL_LABELS[alert.lake_level]}</Badge>
+          </span>
+        )}
+      </>
+    ),
   },
   {
     key: 'area',
@@ -54,7 +62,6 @@ const COLUMNS = [
 
 // Figma W14: active and past alerts of the chosen valley (opened from the overview, DR-01).
 export default function AlertsPage() {
-  const { user } = useAuth()
   const data = useValleyData(getAlerts)
   const [status, setStatus] = useState('')
 
@@ -63,16 +70,16 @@ export default function AlertsPage() {
       title="Alerts"
       subtitle="Active and past alerts for the selected valley"
       data={data}
-      actions={
-        user.permissions?.includes(ACTIONS.createAlerts) && (
-          <Link to="/alerts/new" className="button button--primary">
-            Create alert
-          </Link>
-        )
-      }
     >
       {(alerts) => (
         <>
+          {alerts.some((alert) => alert.is_above_its_lake) && (
+            <p className="info-banner info-banner--first">
+              <ShieldIcon />
+              An active alert is higher than its lake. Its villages see the alert until it is
+              closed.
+            </p>
+          )}
           <div className="chips" role="group" aria-label="Show">
             {FILTERS.map((filter) => (
               <button

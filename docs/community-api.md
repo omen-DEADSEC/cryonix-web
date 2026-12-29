@@ -11,6 +11,7 @@ ISO 8601 with time zone.
 
 | Story | Request | Use |
 |---|---|---|
+| AC-03 | `accounts/community/…` | Sign up, and sign in again, with a phone code |
 | CA-01 | `GET public/villages/` | List to choose from, with `lat` and `lng` for "nearest to me" |
 | CA-01 | `PATCH auth/me/` `{"village": 6}` | Change the village of a signed-in community member |
 | CA-02 | `GET community/villages/<id>/status/` | Home screen: level, message, what to do |
@@ -18,8 +19,27 @@ ISO 8601 with time zone.
 | CA-03 | `POST community/devices/remove/` `{"token"}` | No more push alerts on this phone |
 | CA-04 | `GET community/villages/<id>/route/` | Safe point and walking route |
 | CA-05 | `GET community/villages/<id>/` | Everything to keep on the phone |
+| CA-06 | `GET community/villages/<id>/shelters/` | Shelters near the village with free places |
+| CA-07 | `status/`, `alerts/` and push | The All clear |
+| CA-08 | `GET community/villages/<id>/lakes/` | The lakes above the village in simple words |
+| CA-09 | – | The safety guide is part of the app, so that it opens without internet |
+| CA-10 | `GET community/villages/<id>/alerts/` | Past alerts of the village |
 
 A village of a valley that is not active gives 404: the app then asks to choose a village again.
+
+## AC-03 Community account
+
+| Step | Sign up | Sign in again (new phone, or the sign-in ended) |
+|---|---|---|
+| 1 | `GET accounts/community/consent/` → `{version, text}`; show it | – |
+| 2 | `POST accounts/community/send-code/` `{"phone", "consent_accepted": true, "consent_version"}` | `POST accounts/community/sign-in/code/` `{"phone"}` |
+| 3 | `POST accounts/community/sign-up/` `{"phone", "code", "village", "consent_accepted": true, "consent_version"}` | `POST accounts/community/sign-in/` `{"phone", "code"}` |
+
+Step 2 answers 202, or 429 with `Retry-After` when the last code is less than a minute old. The
+code is valid for a few minutes (`valid_minutes`) and for 5 tries. Step 3 answers 201 (sign up) or
+200 (sign in) with `{token, user}`. Send `Authorization: Token <token>` after that; it
+ends after 30 days. Each phone has its own token: `POST auth/sign-out/` ends only this one. A
+number that is already registered gets 400 on `phone` at sign-up: offer "Sign in" there.
 
 ## CA-01 Choose a village
 
@@ -43,7 +63,8 @@ phone; after a change in the settings load the data again and call `PUT communit
 }
 ```
 
-`level` is `none`, `advisory`, `watch` or `warning`. Only an alert that an officer sent changes it;
+`level` is `none`, `advisory`, `watch`, `warning` or `all_clear` (CA-07). With several active alerts
+the highest one is shown. Only an alert that an officer sent changes it;
 a lake that is flagged or goes to Watch by itself does not. Show the level with colour, icon and
 `level_name`. `updated_at` is the time of this answer ("Updated today at 21:05").
 
@@ -62,7 +83,7 @@ full-screen alert, sound and vibration itself. All values are texts:
 
 | Key | Example |
 |---|---|
-| `type` | `alert` |
+| `type` | `alert`, or `all_clear` (CA-07) |
 | `alert`, `level`, `level_name`, `message` | `A-0012`, `watch`, `Watch`, … |
 | `sent_at` | ISO time. A message can arrive late: show this time, and load the status again |
 | `village_id`, `village` | `6`, `Badswat` |
@@ -102,8 +123,65 @@ the nearest point of the line. Coordinates are `[longitude, latitude]`.
 | `evacuation` | The answer of CA-04 |
 | `flood_zone` | GeoJSON polygon or `null` |
 | `map_area` | `{west, south, east, north}`: the part of the map to download |
+| `shelters`, `lakes`, `alerts` | The `results` of CA-06, CA-08 and CA-10 |
 
 Keep the answer and its `ETag` header on the phone. When the network returns, send
 `If-None-Match: <ETag>`: **304** without content means that nothing changed (only set the time of
 the last update to now), **200** brings the new data. Show the offline label from the phone's own
 network state. With no saved data and no internet, ask the person to connect once.
+
+## CA-06 Shelters
+
+`GET community/villages/<id>/shelters/` → `{"results": [...], "is_sample": true}`, the nearest first:
+
+```json
+{
+  "code": "S-01", "name": "Badswat school ground", "lat": 36.688, "lng": 73.601,
+  "status": "open", "capacity": 400, "people_inside": 64, "free_places": 336,
+  "facilities": ["Drinking water", "Toilets", "First aid"],
+  "is_counted_now": true, "is_safe_point": true,
+  "distance_m": 565, "walking_minutes": 11,
+  "next_shelter": {"code": "S-02", "name": "Immit jamatkhana hill", "free_places": 10}
+}
+```
+
+- `status` is `open`, `filling` or `full`. The limit for "filling" is on the Settings page.
+- `is_counted_now: false`: the counter at the door is silent. Say that the numbers can be old.
+- `walking_minutes` is known only for the safe point, where a route is approved. For the others it
+  is `null` and `distance_m` is a straight line: write "about 10 km away", not a walking time.
+- `next_shelter`: where to go when this one is full ("If this shelter fills, go to …"), or `null`.
+
+## CA-07 All clear
+
+When an officer closes the alert, `status/` answers with `level: "all_clear"`, the message, and in
+`sent_at` the time of the All clear. It replaces the alert for 3 days, or until a new one is
+sent; then `level` is `none` again and the All clear stays in the history. After the person
+taps "Back to home", the app may hide it: remember the `alert` code on the phone.
+
+The push message has `type: "all_clear"` and the keys `alert`, `level`, `level_name`, `message`,
+`sent_at`, `village_id`, `village`, `advice`, `is_test`. Show it as a normal notification.
+
+## CA-08 Lakes above the village
+
+```json
+{
+  "results": [
+    {"name": "Badswat upper lake", "level": "advisory", "level_name": "Advisory",
+     "text": "Higher than its past maximum. It is being watched.",
+     "updated_at": "2026-12-22T10:40:00+05:00", "is_directly_above": true}
+  ],
+  "text": "Levels are checked at every satellite pass, about every 5 days.",
+  "is_sample": true
+}
+```
+
+`level` is `baseline` (shown as "Normal"), `advisory`, `watch` or `warning`. This is the level of
+the lake, not an alert for the village. `is_directly_above: false` means that no lake is known
+right above this village: the title is then "Lakes in your valley".
+
+## CA-10 Past alerts
+
+`GET community/villages/<id>/alerts/` → `{"results": [...], "is_sample": true}`, the newest first. Each
+row has `alert`, `level`, `level_name`, `message`, `what_to_do`, `sent_at`, `valley` and `lake`. The
+All clear is a row of its own with `level: "all_clear"` and the same `alert` code. An empty list
+means that the village never got an alert.

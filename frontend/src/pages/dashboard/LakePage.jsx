@@ -12,7 +12,7 @@ import PageHeader from '../../components/dashboard/PageHeader'
 import { PastReviews, WaitsForReview } from '../../components/dashboard/LakeReviews'
 import WeatherWatch from '../../components/dashboard/WeatherWatch'
 import { areaKm2, formatNumber, signedPercent, whenText } from '../../dashboard/format'
-import { useItem } from '../../dashboard/hooks'
+import { useItem, useValleyOf } from '../../dashboard/hooks'
 
 const NOTE_TONES = { normal: 'green', stable: 'green', moving: 'yellow', changed: 'orange' }
 
@@ -122,6 +122,7 @@ LakeNotes.propTypes = {
 
 function LakeDetails({ code }) {
   const { item: lake, error } = useItem(getLake, code, 'Lake')
+  useValleyOf(lake)
   if (!lake) {
     return (
       <>

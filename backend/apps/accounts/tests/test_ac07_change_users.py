@@ -7,9 +7,8 @@ Acceptance criteria:
 
 import pytest
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 
-from apps.accounts.models import User
+from apps.accounts.models import SignInToken, User
 from apps.accounts.tests.factories import STAFF_PASSWORD
 from apps.audit.models import AuditEntry
 from apps.audit.services import record
@@ -59,14 +58,14 @@ def test_search_and_role_filter(client_for, admin_user, officer, staff_user):
 
 
 def test_role_change_signs_the_user_out(api_client, client_for, admin_user, officer, akah):
-    Token.objects.create(user=officer)
+    SignInToken.objects.create(user=officer)
 
     response = change(client_for(admin_user), officer, role="staff", organisation=akah.pk)
 
     assert response.status_code == 200
     officer.refresh_from_db()
     assert officer.role == "staff"
-    assert not Token.objects.filter(user=officer).exists()
+    assert not SignInToken.objects.filter(user=officer).exists()
 
 
 def test_next_sign_in_uses_the_new_role(api_client, client_for, admin_user, officer, akah):
@@ -122,11 +121,11 @@ def test_switched_off_account_cannot_sign_in(api_client, client_for, admin_user,
 
 
 def test_switching_off_ends_current_sign_ins(client_for, admin_user, officer):
-    Token.objects.create(user=officer)
+    SignInToken.objects.create(user=officer)
 
     change(client_for(admin_user), officer, is_active=False)
 
-    assert not Token.objects.filter(user=officer).exists()
+    assert not SignInToken.objects.filter(user=officer).exists()
 
 
 def test_past_actions_stay_in_the_log(client_for, admin_user, officer):

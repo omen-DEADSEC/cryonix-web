@@ -21,5 +21,12 @@ def visible_valleys(user):
     return Valley.objects.filter(organisations=user.organisation_id)
 
 
+def active_valleys(user):
+    """The visible valleys that Cryonix monitors now (the switch on the Settings page). The
+    dashboard shows only these; `visible_valleys` also has the ones that are switched off, for
+    the Settings page itself."""
+    return visible_valleys(user).filter(is_pilot=True)
+
+
 def can_see_valley(user, valley_name):
-    return visible_valleys(user).filter(name=valley_name).exists()
+    return active_valleys(user).filter(name=valley_name).exists()

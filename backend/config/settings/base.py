@@ -143,6 +143,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "account_request": env("THROTTLE_ACCOUNT_REQUEST", default="5/hour"),
         "phone_code": env("THROTTLE_PHONE_CODE", default="10/hour"),
+        # Trying codes; high enough for the many phones behind one address of a mobile network
+        "phone_sign_in": env("THROTTLE_PHONE_SIGN_IN", default="60/minute"),
         "sign_in": env("THROTTLE_SIGN_IN", default="30/minute"),
         "password_reset": env("THROTTLE_PASSWORD_RESET", default="10/hour"),
         # High on purpose: many phones of one mobile network share one address
@@ -249,6 +251,7 @@ MODEL_SERVICE_URL = env("MODEL_SERVICE_URL", default="http://localhost:8001")
 # the model is trained.
 LAKE_DATA_SOURCE = "apps.lakes.sample_source"
 LAKE_MIN_AREA_HA = 1  # 0.01 km2; smaller water bodies are left out
+LAKE_SUDDEN_DROP_PERCENT = 30  # smaller by this much within 30 days: an officer looks at it
 LAKE_CLOUD_LIMIT = 0.2  # a lake with this share under cloud counts as hidden
 LAKE_RADAR_WINDOW_DAYS = 3  # a radar image this close in time stands in for a cloudy one
 LAKE_MIN_AGREEMENT = 70  # percent; below it a lake carries the label "needs review" (LM-09)
