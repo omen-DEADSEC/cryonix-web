@@ -1,34 +1,37 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 
 import RequirePermission from './auth/RequirePermission'
 import RequireRole from './auth/RequireRole'
-import AppLayout from './components/dashboard/AppLayout'
-import { ACTIONS, LATER_PAGES, STAFF_ROLES } from './dashboard/navigation'
-import AboutPage from './pages/AboutPage'
-import AccountSetupPage from './pages/AccountSetupPage'
-import AlertsPage from './pages/dashboard/AlertsPage'
-import AuditLogPage from './pages/dashboard/AuditLogPage'
-import ExposurePage from './pages/dashboard/ExposurePage'
-import ItemDetailPage from './pages/dashboard/ItemDetailPage'
-import LakePage from './pages/dashboard/LakePage'
-import LakesPage from './pages/dashboard/LakesPage'
-import LaterPage from './pages/dashboard/LaterPage'
-import NetworkPage from './pages/dashboard/NetworkPage'
-import OrganisationsPage from './pages/dashboard/OrganisationsPage'
-import OverviewPage from './pages/dashboard/OverviewPage'
-import ProfilePage from './pages/dashboard/ProfilePage'
-import ReportsPage from './pages/dashboard/ReportsPage'
-import ReviewQueuePage from './pages/dashboard/ReviewQueuePage'
-import RolesPage from './pages/dashboard/RolesPage'
-import SettingsPage from './pages/dashboard/SettingsPage'
-import SheltersPage from './pages/dashboard/SheltersPage'
-import UsersPage from './pages/dashboard/UsersPage'
-import ForgotPasswordPage from './pages/ForgotPasswordPage'
-import NotFoundPage from './pages/NotFoundPage'
-import RequestAccessPage from './pages/RequestAccessPage'
-import SetNewPasswordPage from './pages/SetNewPasswordPage'
-import SignInPage from './pages/SignInPage'
-import StatusPage from './pages/StatusPage'
+import { ACTIONS, STAFF_ROLES } from './dashboard/navigation'
+
+// Each page is its own file for the browser, loaded when it is opened. A visitor of the public
+// page does not load the dashboard.
+const AppLayout = lazy(() => import('./components/dashboard/AppLayout'))
+const AboutPage = lazy(() => import('./pages/AboutPage'))
+const AccountSetupPage = lazy(() => import('./pages/AccountSetupPage'))
+const AlertsPage = lazy(() => import('./pages/dashboard/AlertsPage'))
+const AuditLogPage = lazy(() => import('./pages/dashboard/AuditLogPage'))
+const ExposurePage = lazy(() => import('./pages/dashboard/ExposurePage'))
+const ItemDetailPage = lazy(() => import('./pages/dashboard/ItemDetailPage'))
+const LakePage = lazy(() => import('./pages/dashboard/LakePage'))
+const LakesPage = lazy(() => import('./pages/dashboard/LakesPage'))
+const NetworkPage = lazy(() => import('./pages/dashboard/NetworkPage'))
+const OrganisationsPage = lazy(() => import('./pages/dashboard/OrganisationsPage'))
+const OverviewPage = lazy(() => import('./pages/dashboard/OverviewPage'))
+const ProfilePage = lazy(() => import('./pages/dashboard/ProfilePage'))
+const ReportsPage = lazy(() => import('./pages/dashboard/ReportsPage'))
+const ReviewQueuePage = lazy(() => import('./pages/dashboard/ReviewQueuePage'))
+const RolesPage = lazy(() => import('./pages/dashboard/RolesPage'))
+const SettingsPage = lazy(() => import('./pages/dashboard/SettingsPage'))
+const SheltersPage = lazy(() => import('./pages/dashboard/SheltersPage'))
+const UsersPage = lazy(() => import('./pages/dashboard/UsersPage'))
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+const RequestAccessPage = lazy(() => import('./pages/RequestAccessPage'))
+const SetNewPasswordPage = lazy(() => import('./pages/SetNewPasswordPage'))
+const SignInPage = lazy(() => import('./pages/SignInPage'))
+const StatusPage = lazy(() => import('./pages/StatusPage'))
 
 // The home path of each role comes from the backend (apps/accounts/services.py HOME_PATHS).
 // Every role's home is the overview of its valley (DR-01).
@@ -43,66 +46,57 @@ const allowed = (action, page) => <RequirePermission action={action}>{page}</Req
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<AboutPage />} />
-      <Route path="/request-access" element={<RequestAccessPage />} />
-      <Route path="/sign-in" element={<SignInPage />} />
-      <Route path="/reset-password" element={<ForgotPasswordPage />} />
-      <Route path="/reset-password/:uid/:token" element={<SetNewPasswordPage />} />
-      <Route path="/status" element={<StatusPage />} />
-      <Route path="/set-up-account/:token" element={<AccountSetupPage />} />
+    <Suspense fallback={<p className="page-loading">Loading…</p>}>
+      <Routes>
+        <Route path="/" element={<AboutPage />} />
+        <Route path="/request-access" element={<RequestAccessPage />} />
+        <Route path="/sign-in" element={<SignInPage />} />
+        <Route path="/reset-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password/:uid/:token" element={<SetNewPasswordPage />} />
+        <Route path="/status" element={<StatusPage />} />
+        <Route path="/set-up-account/:token" element={<AccountSetupPage />} />
 
-      {/* Dashboard: signed-in staff only. The server checks every role again. */}
-      <Route
-        element={
-          <RequireRole roles={STAFF_ROLES}>
-            <AppLayout />
-          </RequireRole>
-        }
-      >
-        {ROLE_HOMES.map(({ path, role }) => (
-          <Route
-            key={path}
-            path={path}
-            element={
-              <RequireRole roles={[role]}>
-                <OverviewPage />
-              </RequireRole>
-            }
-          />
-        ))}
-        <Route path="/reports" element={allowed(ACTIONS.downloadReports, <ReportsPage />)} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/lakes" element={allowed(ACTIONS.viewLakes, <LakesPage />)} />
-        <Route path="/lakes/:code" element={allowed(ACTIONS.viewLakes, <LakePage />)} />
-        <Route path="/review-queue" element={allowed(ACTIONS.reviewLakes, <ReviewQueuePage />)} />
-        <Route path="/alerts" element={allowed(ACTIONS.viewLakes, <AlertsPage />)} />
-        <Route path="/exposure" element={allowed(ACTIONS.viewExposure, <ExposurePage />)} />
-        <Route path="/shelters" element={allowed(ACTIONS.manageShelters, <SheltersPage />)} />
-        <Route path="/network" element={allowed(ACTIONS.viewNetwork, <NetworkPage />)} />
-        <Route path="/network/:code" element={allowed(ACTIONS.viewNetwork, <ItemDetailPage />)} />
-        <Route path="/settings" element={allowed(ACTIONS.changeSettings, <SettingsPage />)} />
-        <Route path="/audit-log" element={allowed(ACTIONS.viewAuditLog, <AuditLogPage />)} />
-        <Route path="/users" element={allowed(ACTIONS.manageUsers, <UsersPage />)} />
-        <Route path="/users/roles" element={allowed(ACTIONS.manageUsers, <RolesPage />)} />
+        {/* Dashboard: signed-in staff only. The server checks every role again. */}
         <Route
-          path="/organisations"
-          element={allowed(ACTIONS.manageUsers, <OrganisationsPage />)}
-        />
-        {LATER_PAGES.map((item) => (
+          element={
+            <RequireRole roles={STAFF_ROLES}>
+              <AppLayout />
+            </RequireRole>
+          }
+        >
+          {ROLE_HOMES.map(({ path, role }) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <RequireRole roles={[role]}>
+                  <OverviewPage />
+                </RequireRole>
+              }
+            />
+          ))}
+          <Route path="/reports" element={allowed(ACTIONS.downloadReports, <ReportsPage />)} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/lakes" element={allowed(ACTIONS.viewLakes, <LakesPage />)} />
+          <Route path="/lakes/:code" element={allowed(ACTIONS.viewLakes, <LakePage />)} />
+          <Route path="/review-queue" element={allowed(ACTIONS.reviewLakes, <ReviewQueuePage />)} />
+          <Route path="/alerts" element={allowed(ACTIONS.viewLakes, <AlertsPage />)} />
+          <Route path="/exposure" element={allowed(ACTIONS.viewExposure, <ExposurePage />)} />
+          <Route path="/shelters" element={allowed(ACTIONS.manageShelters, <SheltersPage />)} />
+          <Route path="/network" element={allowed(ACTIONS.viewNetwork, <NetworkPage />)} />
+          <Route path="/network/:code" element={allowed(ACTIONS.viewNetwork, <ItemDetailPage />)} />
+          <Route path="/settings" element={allowed(ACTIONS.changeSettings, <SettingsPage />)} />
+          <Route path="/audit-log" element={allowed(ACTIONS.viewAuditLog, <AuditLogPage />)} />
+          <Route path="/users" element={allowed(ACTIONS.manageUsers, <UsersPage />)} />
+          <Route path="/users/roles" element={allowed(ACTIONS.manageUsers, <RolesPage />)} />
           <Route
-            key={item.key}
-            path={item.path}
-            element={allowed(item.needs, <LaterPage title={item.label} />)}
+            path="/organisations"
+            element={allowed(ACTIONS.manageUsers, <OrganisationsPage />)}
           />
-        ))}
-        <Route
-          path="/alerts/new"
-          element={allowed(ACTIONS.createAlerts, <LaterPage title="Create alert" />)}
-        />
-      </Route>
+        </Route>
 
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
   )
 }

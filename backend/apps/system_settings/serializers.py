@@ -8,6 +8,18 @@ from .models import SystemSettings
 
 MIN_MESSAGE_LENGTH = 10
 TEMPLATE_FIELDS = ("watch_message", "warning_message", "all_clear_message")
+NUMBER_FIELDS = (
+    "advisory_growth_percent",
+    "watch_growth_percent",
+    "heat_above_normal_c",
+    "heat_days",
+    "heavy_rain_mm",
+    "shelter_filling_percent",
+    "node_report_minutes",
+    "node_silent_after_missed",
+    "satellite_check_hours",
+)
+NUMBER_MESSAGES = {"null": "Enter a number.", "invalid": "Enter a whole number."}
 CHANNEL_FIELDS = ("lora_enabled", "app_enabled", "cell_broadcast_enabled")
 
 
@@ -36,6 +48,7 @@ class SystemSettingsSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["updated_at"]
+        extra_kwargs = {field: {"error_messages": NUMBER_MESSAGES} for field in NUMBER_FIELDS}
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

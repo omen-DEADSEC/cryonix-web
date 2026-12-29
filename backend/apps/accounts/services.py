@@ -1,5 +1,6 @@
 """Account rules that are not tied to one HTTP view."""
 
+import math
 import secrets
 from datetime import timedelta
 
@@ -13,7 +14,9 @@ from django.utils.http import urlsafe_base64_encode
 
 from apps.audit.models import AuditEntry
 from apps.audit.services import record
+from apps.core.locks import lock_name
 from apps.core.mail import deliver
+from apps.notifications.services import account_request_waits
 
 from . import sms
 from .models import STAFF_ROLES, AccountRequest, PhoneVerification, Role, User
@@ -35,7 +38,9 @@ def home_path_for(user: User) -> str:
 
 
 def notify_admins_of_request(account_request: AccountRequest) -> None:
-    """Tell every active system administrator that a new request is waiting."""
+    """Tell every active system administrator that a new request is waiting: in the dashboard
+    (the bell) and by email."""
+    account_request_waits(account_request)
     recipients = list(
         User.objects.filter(role=Role.ADMIN, is_active=True, email__isnull=False).values_list(
             "email", flat=True
@@ -58,60 +63,94 @@ def notify_admins_of_request(account_request: AccountRequest) -> None:
     )
 
 
-# ---------- AC-03: community sign-up with phone code ----------
+# ---------- AC-03: community sign-up and sign-in with a phone code ----------
 
 
-def _new_code() -> str:
-    return f"{secrets.randbelow(10**6):06d}"
+class CodeTooSoonError(Exception):
+    """A code was sent a moment ago."""
+
+    def __init__(self, seconds):
+        super().__init__(f"Please wait {seconds} seconds before asking for a new code.")
+        self.seconds = seconds
 
 
-def seconds_until_new_code_allowed(phone: str) -> int:
+def community_member(phone: str) -> User | None:
+    return User.objects.filter(phone=phone, role=Role.COMMUNITY, is_active=True).first()
+
+
+def _seconds_to_wait(phone: str) -> int:
     latest = PhoneVerification.objects.filter(phone=phone).first()
     if latest is None:
         return 0
     wait_until = latest.created_at + timedelta(seconds=settings.PHONE_CODE_RESEND_SECONDS)
-    return max(0, int((wait_until - timezone.now()).total_seconds()))
+    return max(0, math.ceil((wait_until - timezone.now()).total_seconds()))
 
 
-def send_phone_code(phone: str, consent_version: str) -> PhoneVerification:
-    code = _new_code()
-    verification = PhoneVerification.objects.create(
+@transaction.atomic
+def _new_code(phone: str, consent_version: str) -> str:
+    """Save a new code. Raises CodeTooSoonError within a minute of the last one, also when
+    several requests for the same number arrive at once."""
+    lock_name(f"phone-code:{phone}")
+    wait = _seconds_to_wait(phone)
+    if wait:
+        raise CodeTooSoonError(wait)
+    code = f"{secrets.randbelow(10**6):06d}"
+    PhoneVerification.objects.create(
         phone=phone,
         code_hash=make_password(code),
         consent_version=consent_version,
         expires_at=timezone.now() + timedelta(minutes=settings.PHONE_CODE_VALID_MINUTES),
     )
+    return code
+
+
+def send_phone_code(phone: str, consent_version: str) -> None:
+    code = _new_code(phone, consent_version)
     sms.send_sms(
         phone,
         f"Your Cryonix code is {code}. It ends in {settings.PHONE_CODE_VALID_MINUTES} minutes. "
         "Do not share it.",
     )
-    return verification
 
 
-def check_phone_code(phone: str, code: str) -> PhoneVerification | None:
-    """Return the matching usable verification, or None. Every wrong try counts."""
-    verification = PhoneVerification.objects.filter(phone=phone).first()
+def _use_code(phone: str, code: str) -> bool:
+    """True once for the right code. Every wrong try counts, also tries at the same moment: the
+    row stays locked until the surrounding transaction ends."""
+    verification = PhoneVerification.objects.select_for_update().filter(phone=phone).first()
     if verification is None or not verification.is_usable:
-        return None
+        return False
     if not check_password(code, verification.code_hash):
         verification.attempts += 1
         verification.save(update_fields=["attempts"])
-        return None
-    return verification
+        return False
+    verification.used_at = timezone.now()
+    verification.save(update_fields=["used_at"])
+    return True
 
 
 @transaction.atomic
-def create_community_member(verification: PhoneVerification, village, consent_version) -> User:
-    verification.used_at = timezone.now()
-    verification.save(update_fields=["used_at"])
+def sign_up_community_member(phone: str, code: str, village, consent_version) -> User | None:
+    """The new account, or None when the code is wrong or has ended."""
+    if not _use_code(phone, code):
+        return None
     return User.objects.create_user(
-        phone=verification.phone,
+        phone=phone,
         role=Role.COMMUNITY,
         village=village,
         consent_version=consent_version,
         consented_at=timezone.now(),
     )
+
+
+@transaction.atomic
+def sign_in_community_member(phone: str, code: str) -> User | None:
+    """A member comes back: on a new phone, or after the sign-in has ended."""
+    user = community_member(phone)
+    if user is None or not _use_code(phone, code):
+        return None
+    user.last_login = timezone.now()
+    user.save(update_fields=["last_login"])
+    return user
 
 
 # ---------- AC-04: sign in ----------
@@ -123,13 +162,16 @@ class SignInResult:
     LOCKED = "locked"
 
 
+@transaction.atomic
 def sign_in(email: str, password: str) -> tuple[str, User | None]:
     """Check staff email and password, counting wrong tries per account.
 
     Unknown emails, community accounts and switched-off accounts get the same answer as a wrong
-    password, so the response never tells whether an email is registered.
+    password, so the response never tells whether an email is registered. The row of the account
+    stays locked until the try is counted, so tries at the same moment count one by one.
     """
-    user = User.objects.filter(email__iexact=email.strip(), role__in=STAFF_ROLES).first()
+    users = User.objects.select_for_update(of=("self",))
+    user = users.filter(email__iexact=email.strip(), role__in=STAFF_ROLES).first()
     if user is None:
         make_password(password)  # same work as a real check, so timing reveals nothing
         return SignInResult.WRONG, None

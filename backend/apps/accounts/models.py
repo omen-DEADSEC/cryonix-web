@@ -5,6 +5,7 @@ organisation staff use the web dashboard and sign in with email and password (AC
 community members use the mobile app and sign up with phone number and village (AC-03).
 """
 
+import secrets
 from datetime import timedelta
 
 from django.conf import settings
@@ -16,7 +17,7 @@ from django.utils import timezone
 from .managers import UserManager
 
 phone_validator = RegexValidator(
-    regex=r"^\+92\d{10}$",
+    regex=r"^\+923\d{9}$",
     message="Enter a Pakistani mobile number, for example 03001234567 or +923001234567.",
 )
 
@@ -121,6 +122,24 @@ class User(AbstractUser):
             self.save(update_fields=["failed_sign_in_count", "locked_until"])
 
 
+def new_token_key():
+    return secrets.token_hex(20)
+
+
+class SignInToken(models.Model):
+    """One sign-in on one device (AC-04). Signing out ends this one only; a new password, a
+    changed role or a switched-off account ends them all."""
+
+    key = models.CharField(max_length=40, unique=True, default=new_token_key)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sign_ins"
+    )
+    created = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"Sign-in of {self.user} at {self.created:%Y-%m-%d %H:%M}"
+
+
 class AccountRequest(models.Model):
     """A visitor's request for a staff account (AC-02). Reviewed by an administrator (AC-06)."""
 
@@ -169,7 +188,8 @@ class AccountRequest(models.Model):
 
 
 class PhoneVerification(models.Model):
-    """A one-time code sent by SMS before a community sign-up (AC-03). Only the hash is kept."""
+    """A one-time code sent by SMS for a community sign-up or sign-in (AC-03). Only the hash is
+    kept."""
 
     phone = models.CharField(max_length=13, validators=[phone_validator], db_index=True)
     code_hash = models.CharField(max_length=128)

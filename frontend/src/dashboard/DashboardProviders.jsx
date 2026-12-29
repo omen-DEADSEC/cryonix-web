@@ -24,11 +24,18 @@ function ValleyProvider({ children }) {
   const [valleys, setValleys] = useState([])
   const [chosenId, setChosenId] = useState(readSavedValley)
 
+  const reloadValleys = useCallback(
+    () =>
+      getValleys()
+        .then(setValleys)
+        .catch(() => {
+          // Keep the list that is shown
+        }),
+    [],
+  )
   useEffect(() => {
-    getValleys()
-      .then(setValleys)
-      .catch(() => setValleys([]))
-  }, [])
+    reloadValleys()
+  }, [reloadValleys])
 
   const active = useMemo(() => valleys.filter((valley) => valley.is_pilot), [valleys])
   const valley = active.find((item) => item.id === chosenId) ?? active[0] ?? null
@@ -43,8 +50,8 @@ function ValleyProvider({ children }) {
   }, [])
 
   const value = useMemo(
-    () => ({ valleys, active, valley, chooseValley }),
-    [valleys, active, valley, chooseValley],
+    () => ({ valleys, active, valley, chooseValley, reloadValleys }),
+    [valleys, active, valley, chooseValley, reloadValleys],
   )
   return <ValleyContext.Provider value={value}>{children}</ValleyContext.Provider>
 }
@@ -54,6 +61,7 @@ ValleyProvider.propTypes = { children: PropTypes.node.isRequired }
 function NotificationsProvider({ children }) {
   const [items, setItems] = useState([])
   const [unread, setUnread] = useState(0)
+  const [waiting, setWaiting] = useState({}) // work that waits, by menu item: { review: 2 }
   const [loaded, setLoaded] = useState(false)
 
   const refresh = useCallback(
@@ -62,6 +70,7 @@ function NotificationsProvider({ children }) {
         .then((body) => {
           setItems(body.results)
           setUnread(body.unread)
+          setWaiting(body.waiting)
         })
         .catch(() => {
           // Keep what is shown; the next check tries again
@@ -90,8 +99,8 @@ function NotificationsProvider({ children }) {
   }, [refresh])
 
   const value = useMemo(
-    () => ({ items, unread, loaded, refresh, markRead, markAllRead }),
-    [items, unread, loaded, refresh, markRead, markAllRead],
+    () => ({ items, unread, waiting, loaded, refresh, markRead, markAllRead }),
+    [items, unread, waiting, loaded, refresh, markRead, markAllRead],
   )
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>
 }

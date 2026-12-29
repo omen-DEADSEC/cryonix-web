@@ -15,6 +15,14 @@ STORAGES = {
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 USE_X_FORWARDED_HOST = True
 
+# Keep database connections open between requests; a new one costs several round trips.
+# At most 2 workers x 4 threads for each pod (backend/Dockerfile); PostgreSQL allows 100.
+DATABASES["default"]["CONN_MAX_AGE"] = 60  # noqa: F405
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True  # noqa: F405
+
+# The API answers go straight from Django through the Gateway, so Django compresses them
+MIDDLEWARE.insert(1, "django.middleware.gzip.GZipMiddleware")  # noqa: F405
+
 # Turn these on (DJANGO_HTTPS=True) once the site has a domain and an HTTPS certificate.
 HTTPS = env.bool("DJANGO_HTTPS", default=False)
 SECURE_SSL_REDIRECT = HTTPS

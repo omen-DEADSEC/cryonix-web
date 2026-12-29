@@ -14,7 +14,7 @@ from apps.places.models import Village
 from .consent import CONSENT_VERSION
 from .models import STAFF_ROLES, AccountRequest, Role, User, phone_validator
 from .roles import allowed_actions
-from .services import home_path_for
+from .services import community_member, home_path_for
 
 
 def normalise_phone(value: str) -> str:
@@ -26,6 +26,14 @@ def normalise_phone(value: str) -> str:
         digits = "+" + digits
     phone_validator(digits)
     return digits
+
+
+def check_name(value: str) -> str:
+    """A name of a person: tidy spaces, and at least two letters of any alphabet."""
+    name = " ".join(value.split())
+    if sum(character.isalpha() for character in name) < 2:
+        raise serializers.ValidationError("Write your name (at least 2 letters).")
+    return name
 
 
 # ---------- AC-02 ----------
@@ -62,6 +70,9 @@ class AccountRequestSerializer(serializers.ModelSerializer):
             )
         return email
 
+    def validate_full_name(self, value):
+        return check_name(value)
+
     def validate_reason(self, value):
         if len(value) < 10:
             raise serializers.ValidationError("Please explain in a few words why you need access.")
@@ -94,7 +105,9 @@ class SendPhoneCodeSerializer(ConsentMixin):
     def validate_phone(self, value):
         phone = normalise_phone(value)
         if User.objects.filter(phone=phone).exists():
-            raise serializers.ValidationError("This phone number is already registered.")
+            raise serializers.ValidationError(
+                "This phone number is already registered. Sign in with it instead."
+            )
         return phone
 
 
@@ -108,8 +121,26 @@ class CommunitySignUpSerializer(ConsentMixin):
     def validate_phone(self, value):
         phone = normalise_phone(value)
         if User.objects.filter(phone=phone).exists():
-            raise serializers.ValidationError("This phone number is already registered.")
+            raise serializers.ValidationError(
+                "This phone number is already registered. Sign in with it instead."
+            )
         return phone
+
+
+class CommunityPhoneSerializer(serializers.Serializer):
+    """The number of a member who comes back."""
+
+    phone = serializers.CharField()
+
+    def validate_phone(self, value):
+        phone = normalise_phone(value)
+        if community_member(phone) is None:
+            raise serializers.ValidationError("This number has no account yet. Sign up first.")
+        return phone
+
+
+class CommunitySignInSerializer(CommunityPhoneSerializer):
+    code = serializers.RegexField(r"^\d{6}$", error_messages={"invalid": "Enter the 6-digit code."})
 
 
 # ---------- AC-04 ----------
@@ -187,10 +218,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         ]
 
     def validate_full_name(self, value):
-        name = " ".join(value.split())
-        if len(name) < 2:
-            raise serializers.ValidationError("Write your name (at least 2 characters).")
-        return name
+        return check_name(value)
 
     def validate_village(self, value):
         if self.instance.role != Role.COMMUNITY:
@@ -221,6 +249,10 @@ class ChangePasswordSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
+        if attrs["new_password"] == attrs["current_password"]:
+            raise serializers.ValidationError(
+                {"new_password": "Choose a password that is different from the current one."}
+            )
         try:
             password_validation.validate_password(attrs["new_password"], self.context["user"])
         except DjangoValidationError as error:

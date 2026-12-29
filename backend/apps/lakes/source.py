@@ -6,6 +6,9 @@
     download(image)                               fetch one image; raises SourceError
     outlines(image) -> list[Water]                water found in one image; raises SourceError
 
+An image covers the whole valley: a known lake without water in it counts as gone. A source
+whose images show only a part of the valley must join them first, or raise SourceError.
+
 Sprint 2 uses `apps.lakes.sample_source` (temporary data). When the model is trained, add a
 module with the same three functions that downloads real images and asks the model service for
 the outlines, and change the setting. Nothing else has to change. With two or more models,

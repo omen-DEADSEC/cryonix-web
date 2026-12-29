@@ -5,11 +5,12 @@ Lakes come from the database since Sprint 2 (apps/lakes). The rest still comes f
 queries on the real models, and callers stay the same.
 """
 
+from collections import Counter
 from datetime import timedelta
 
 from django.utils import timezone
 
-from apps.lakes.services import lake_rows
+from apps.lakes.services import lake_rows, last_results
 
 from . import sample_data
 
@@ -24,6 +25,10 @@ def _in_valley(rows, valley_name):
 
 def lakes(valley_name):
     return lake_rows(valley__name=valley_name)
+
+
+def lakes_in_period(valley_name, start, end):
+    return last_results(valley_name, start, end)
 
 
 def get_lake(code):
@@ -52,10 +57,43 @@ def node_is_silent(node, report_minutes, missed_reports, now=None):
     return now - node["last_report"] > timedelta(minutes=report_minutes * missed_reports)
 
 
+def _is_above_its_lake(alert, lake):
+    """An active alert says more than the level of its lake."""
+    levels = sample_data.LEVELS
+    return (
+        alert["status"] == "active"
+        and lake is not None
+        and levels.index(alert["level"]) > levels.index(lake["level"])
+    )
+
+
 def all_alerts(valley_name):
     """Every alert of the valley, newest first, with its average delivery (W14)."""
     rows = sorted(_in_valley(sample_data.ALERTS, valley_name), key=lambda a: a["sent_at"])
     return [{**alert, "delivered_percent": delivered_percent(alert)} for alert in rows[::-1]]
+
+
+def alerts_with_lakes(valley_name):
+    """The alerts with the present level of their lake, for the Alerts page."""
+    lake_of = {lake["code"]: lake for lake in lakes(valley_name)}
+    return [
+        {
+            **alert,
+            "lake_level": lake_of[alert["lake"]]["level"] if alert["lake"] in lake_of else None,
+            "is_above_its_lake": _is_above_its_lake(alert, lake_of.get(alert["lake"])),
+        }
+        for alert in all_alerts(valley_name)
+    ]
+
+
+def alerts_above_their_lake(valley_name):
+    """[(alert, its lake)] for active alerts whose lake went down."""
+    lake_of = {lake["code"]: lake for lake in lakes(valley_name)}
+    return [
+        (alert, lake_of[alert["lake"]])
+        for alert in all_alerts(valley_name)
+        if _is_above_its_lake(alert, lake_of.get(alert["lake"]))
+    ]
 
 
 def get_alert(code):
@@ -93,7 +131,20 @@ def evacuation(valley_name):
 
 
 def assembly_points(valley_name):
-    return _in_valley(sample_data.ASSEMBLY_POINTS, valley_name)
+    """The assembly points with the capacity of their shelter and the households of the plans
+    that lead there, so that every page and report shows the same numbers."""
+    capacity = {shelter["name"]: shelter["capacity"] for shelter in shelter_rows(valley_name)}
+    households = Counter()
+    for plan in evacuation(valley_name):
+        households[plan["assembly_point"]] += plan["households"]
+    return [
+        {
+            **point,
+            "capacity": capacity[point["name"]],
+            "households_served": households[point["name"]],
+        }
+        for point in _in_valley(sample_data.ASSEMBLY_POINTS, valley_name)
+    ]
 
 
 def shelter_status(shelter, filling_percent):

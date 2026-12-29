@@ -87,7 +87,7 @@ def rank_valley(valley):
     )
     for lake in lakes:
         area = newest.get(lake.pk)
-        factors = hazard_factors(lake, area) if area else []
+        factors = hazard_factors(lake, area) if area is not None else []
         lake.hazard_score = sum(factor.points for factor in factors)
     lakes.sort(key=lambda lake: (-lake.hazard_score, -newest.get(lake.pk, 0), lake.code))
     for rank, lake in enumerate(lakes, start=1):

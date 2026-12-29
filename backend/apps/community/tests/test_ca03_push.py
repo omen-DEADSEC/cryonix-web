@@ -118,7 +118,8 @@ def test_the_message_has_all_that_the_alert_screen_shows(badswat):
     assert all(isinstance(value, str) for value in data.values())  # Firebase accepts only texts
 
 
-def test_the_message_for_a_village_without_a_plan(gupis):
+def test_the_message_for_a_village_without_a_plan(gupis, no_plan):
+    no_plan("Gupis")
     data = alert_data(get_alert("A-0012"), gupis)
 
     assert (data["safe_point"], data["walking_minutes"]) == ("", "")

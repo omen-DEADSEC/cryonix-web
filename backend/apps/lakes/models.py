@@ -157,6 +157,7 @@ class LakeFlag(models.Model):
         AREA = "area", "Area above past maximum"
         SURROUNDINGS = "surroundings", "Surroundings changed"
         CLEARED = "cleared", "Back below the limit"
+        DROP = "drop", "Sudden loss of water"
 
     class Status(models.TextChoices):
         OPEN = "open", "Waiting for review"
@@ -165,7 +166,10 @@ class LakeFlag(models.Model):
         WITHDRAWN = "withdrawn", "No longer seen"
 
     lake = models.ForeignKey(Lake, on_delete=models.CASCADE, related_name="flags")
+    # The main reason decides the suggested level. `reasons` has every reason of the flag with
+    # the day it was seen last: {"area": "2026-12-22", "surroundings": "2026-12-20"}
     reason = models.CharField(max_length=15, choices=Reason.choices)
+    reasons = models.JSONField(default=dict, blank=True)
     text = models.CharField(max_length=300)
     # The two dates that were compared, and the areas when the area is the reason
     compared_from = models.DateField()
@@ -193,8 +197,14 @@ class LakeFlag(models.Model):
             ),
         ]
 
+    @property
+    def reason_names(self):
+        """Every reason in words, the main one first."""
+        others = [name for name in self.reasons if name != self.reason]
+        return " · ".join(self.Reason(name).label for name in [self.reason, *others])
+
     def __str__(self):
-        return f"{self.lake.code} {self.get_reason_display()} ({self.status})"
+        return f"{self.lake.code} {self.reason_names} ({self.status})"
 
 
 class WeatherCheck(models.Model):

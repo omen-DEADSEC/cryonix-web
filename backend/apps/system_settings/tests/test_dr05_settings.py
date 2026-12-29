@@ -13,6 +13,7 @@ import pytest
 from django.urls import reverse
 
 from apps.audit.models import AuditEntry
+from apps.lakes.models import Lake
 from apps.places.models import Valley
 from apps.system_settings.services import load_settings
 
@@ -262,3 +263,25 @@ def test_entry_stays_readable_after_the_user_is_removed(client_for, admin_user):
     entry = real_entries().get()
     assert entry.actor is None
     assert entry.actor_name == "System Admin"
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_an_empty_number_says_what_to_do(client_for, admin_user, value):
+    answer = save(client_for(admin_user), advisory_growth_percent=value)
+
+    assert answer.status_code == 400
+    assert answer.json()["advisory_growth_percent"][0].startswith("Enter a")
+
+
+def test_the_rain_limit_may_stay_empty(client_for, admin_user):
+    assert save(client_for(admin_user), heavy_rain_mm=None).status_code == 200
+    assert load_settings().heavy_rain_mm is None
+
+
+def test_switching_a_valley_off_ends_its_watch(client_for, admin_user, officer, chitral):
+    save(client_for(admin_user), active_valleys=[chitral.pk])
+
+    assert Lake.objects.get(code="L-001").level == "advisory"  # was Watch
+    assert Lake.objects.get(code="L-004").level == "warning"
+    entry = AuditEntry.objects.filter(action="Watch ended").first()
+    assert entry.details["why"] == "The valley was switched off in Settings."

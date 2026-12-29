@@ -6,6 +6,16 @@
 root="$(repo_root)"
 cd "$root"
 
+log "Every Django file is inside backend/"
+# On 28 Dec 2026 two members copied apps/ and config/ to the root of the repository. Django does
+# not read them there, so the work was missing on the website while every check passed.
+misplaced="$(git ls-files -- apps config 'src' manage.py)"
+if [ -n "$misplaced" ]; then
+  echo "$misplaced"
+  echo "These files belong in backend/ (or frontend/src). Move them and push again." >&2
+  exit 1
+fi
+
 log "hadolint: Dockerfiles"
 hadolint --ignore DL3008 --ignore DL3013 backend/Dockerfile model-service/Dockerfile frontend/Dockerfile
 
