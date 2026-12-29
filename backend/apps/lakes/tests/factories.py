@@ -13,8 +13,8 @@ from apps.system_settings.services import load_settings
 METRES_PER_DEGREE = 111_320
 
 
-def at(month, day, hour=10, minute=40):
-    return timezone.make_aware(datetime(2026, month, day, hour, minute))
+def at(month, day, hour=10, minute=40, year=2026):
+    return timezone.make_aware(datetime(year, month, day, hour, minute))
 
 
 def water(lng, lat, radius_m=150):

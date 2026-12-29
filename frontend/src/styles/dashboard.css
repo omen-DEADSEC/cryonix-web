@@ -222,32 +222,6 @@
   outline: 3px solid var(--color-focus-ring);
 }
 
-.topbar__search {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 340px;
-  height: 40px;
-  padding: 0 var(--space-4);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-input);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-pill);
-}
-
-.topbar__search input {
-  width: 100%;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 0;
-}
-
-.topbar__search input:disabled {
-  cursor: not-allowed;
-}
-
 .topbar__end {
   display: flex;
   align-items: center;
@@ -258,10 +232,6 @@
 .topbar__sample {
   font-size: var(--text-12);
   color: var(--color-text-secondary);
-}
-
-.topbar__cta {
-  height: 40px;
 }
 
 a.button:hover {
@@ -935,10 +905,6 @@ a.button:hover {
     flex-wrap: wrap;
     height: auto;
     padding: var(--space-3);
-  }
-
-  .topbar__search {
-    display: none;
   }
 
   .form-row,
@@ -1768,4 +1734,30 @@ a.button:hover {
   .table-card--cards .review-buttons > * {
     flex: 1;
   }
+}
+
+/* The label column gives way on the smallest phones; its labels stay on one line */
+@media (max-width: 400px) {
+  .table-card--cards td {
+    padding-left: 116px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table-card--cards td::before {
+    width: 112px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .table-card--cards .review-buttons > * {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* A change of the Settings page that is not saved yet (DR-05) */
+.unsaved {
+  align-self: center;
+  color: var(--color-text-secondary);
+  font-size: 14px;
 }

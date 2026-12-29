@@ -74,10 +74,6 @@ class CodeTooSoonError(Exception):
         self.seconds = seconds
 
 
-def community_member(phone: str) -> User | None:
-    return User.objects.filter(phone=phone, role=Role.COMMUNITY, is_active=True).first()
-
-
 def _seconds_to_wait(phone: str) -> int:
     latest = PhoneVerification.objects.filter(phone=phone).first()
     if latest is None:
@@ -104,7 +100,9 @@ def _new_code(phone: str, consent_version: str) -> str:
     return code
 
 
-def send_phone_code(phone: str, consent_version: str) -> None:
+def send_phone_code(phone: str, consent_version: str = "") -> None:
+    """The same for every number, with or without an account: only the owner of the phone, who
+    has the code, learns more about it."""
     code = _new_code(phone, consent_version)
     sms.send_sms(
         phone,
@@ -113,44 +111,76 @@ def send_phone_code(phone: str, consent_version: str) -> None:
     )
 
 
-def _use_code(phone: str, code: str) -> bool:
-    """True once for the right code. Every wrong try counts, also tries at the same moment: the
-    row stays locked until the surrounding transaction ends."""
+class PhoneResult:
+    OK = "ok"
+    WRONG_CODE = "wrong_code"
+    HAS_ACCOUNT = "has_account"
+    NO_ACCOUNT = "no_account"
+    BLOCKED = "blocked"  # a switched-off member, or the number of a staff profile
+
+
+def _right_code(phone: str, code: str) -> PhoneVerification | None:
+    """The verification when the code is right. Every wrong try counts, also tries at the same
+    moment: the row stays locked until the surrounding transaction ends."""
     verification = PhoneVerification.objects.select_for_update().filter(phone=phone).first()
     if verification is None or not verification.is_usable:
-        return False
+        return None
     if not check_password(code, verification.code_hash):
         verification.attempts += 1
         verification.save(update_fields=["attempts"])
-        return False
+        return None
+    return verification
+
+
+def _mark_used(verification: PhoneVerification) -> None:
     verification.used_at = timezone.now()
     verification.save(update_fields=["used_at"])
-    return True
+
+
+def _account_state(user: User | None) -> str:
+    if user is None:
+        return PhoneResult.NO_ACCOUNT
+    if user.role != Role.COMMUNITY or not user.is_active:
+        return PhoneResult.BLOCKED
+    return PhoneResult.HAS_ACCOUNT
 
 
 @transaction.atomic
-def sign_up_community_member(phone: str, code: str, village, consent_version) -> User | None:
-    """The new account, or None when the code is wrong or has ended."""
-    if not _use_code(phone, code):
-        return None
-    return User.objects.create_user(
+def sign_up_community_member(phone, code, village, consent_version) -> tuple[str, User | None]:
+    """The new account. When the number has one already the code stays valid, so the app can go
+    on with the sign-in without a second SMS."""
+    verification = _right_code(phone, code)
+    if verification is None:
+        return PhoneResult.WRONG_CODE, None
+    state = _account_state(User.objects.filter(phone=phone).first())
+    if state != PhoneResult.NO_ACCOUNT:
+        return state, None
+    _mark_used(verification)
+    user = User.objects.create_user(
         phone=phone,
         role=Role.COMMUNITY,
         village=village,
         consent_version=consent_version,
         consented_at=timezone.now(),
     )
+    return PhoneResult.OK, user
 
 
 @transaction.atomic
-def sign_in_community_member(phone: str, code: str) -> User | None:
-    """A member comes back: on a new phone, or after the sign-in has ended."""
-    user = community_member(phone)
-    if user is None or not _use_code(phone, code):
-        return None
+def sign_in_community_member(phone: str, code: str) -> tuple[str, User | None]:
+    """A member comes back: on a new phone, or after the sign-in has ended. Without an account
+    the code stays valid for the sign-up."""
+    verification = _right_code(phone, code)
+    if verification is None:
+        return PhoneResult.WRONG_CODE, None
+    user = User.objects.filter(phone=phone).first()
+    state = _account_state(user)
+    if state != PhoneResult.HAS_ACCOUNT:
+        return state, None
+    _mark_used(verification)
     user.last_login = timezone.now()
     user.save(update_fields=["last_login"])
-    return user
+    return PhoneResult.OK, user
 
 
 # ---------- AC-04: sign in ----------
@@ -160,6 +190,34 @@ class SignInResult:
     OK = "ok"
     WRONG = "wrong"
     LOCKED = "locked"
+
+
+def _try_password(user: User, password: str) -> str:
+    """Count a wrong try and lock the account after too many. The caller holds the row lock."""
+    if user.is_locked:
+        return SignInResult.LOCKED
+    if user.check_password(password) and user.is_active:
+        user.clear_failed_sign_ins()
+        return SignInResult.OK
+    user.register_failed_sign_in()
+    if not user.is_locked:
+        return SignInResult.WRONG
+    record(user, AuditEntry.Category.USERS, "Locked after wrong passwords", user.email)
+    return SignInResult.LOCKED
+
+
+@transaction.atomic
+def try_current_password(user: User, password: str) -> tuple[str, User]:
+    """AC-11: the current password before a new one is set. Wrong tries count together with
+    wrong sign-ins, so a computer that was left signed in cannot be used to guess it."""
+    locked_row = User.objects.select_for_update(of=("self",)).get(pk=user.pk)
+    return _try_password(locked_row, password), locked_row
+
+
+def minutes_locked(user: User) -> str:
+    """Such as "1 minute" or "14 minutes" until the account opens again."""
+    minutes = max(1, math.ceil((user.locked_until - timezone.now()).total_seconds() / 60))
+    return f"{minutes} minute{'s' if minutes != 1 else ''}"
 
 
 @transaction.atomic
@@ -175,15 +233,9 @@ def sign_in(email: str, password: str) -> tuple[str, User | None]:
     if user is None:
         make_password(password)  # same work as a real check, so timing reveals nothing
         return SignInResult.WRONG, None
-    if user.is_locked:
-        return SignInResult.LOCKED, user
-    if not user.check_password(password) or not user.is_active:
-        user.register_failed_sign_in()
-        if user.is_locked:
-            record(user, AuditEntry.Category.USERS, "Locked after wrong passwords", user.email)
-            return SignInResult.LOCKED, user
-        return SignInResult.WRONG, None
-    user.clear_failed_sign_ins()
+    result = _try_password(user, password)
+    if result != SignInResult.OK:
+        return result, user if result == SignInResult.LOCKED else None
     user.last_login = timezone.now()
     user.save(update_fields=["last_login"])
     record(user, AuditEntry.Category.USERS, "Signed in", user.email)  # AC-10

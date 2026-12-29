@@ -131,7 +131,7 @@ def test_fifth_wrong_try_locks_the_account(api_client, officer):
 
     assert response.status_code == 403
     assert response.json()["code"] == "locked"
-    assert "15 more minutes" in response.json()["detail"]
+    assert "in 15 minutes" in response.json()["detail"]
 
 
 def test_locked_account_refuses_even_the_right_password(api_client, officer):
